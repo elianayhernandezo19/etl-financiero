@@ -1,0 +1,66 @@
+# ─── Variables de entorno ─────────────────────────────────────────────────────
+# Nunca commitear credenciales de base de datos ni configuración sensible
+.env
+.env.*
+!.env.example
+
+# ─── Dependencias ─────────────────────────────────────────────────────────────
+node_modules/
+
+# ─── Playwright ───────────────────────────────────────────────────────────────
+# Navegadores descargados por playwright (pueden pesar cientos de MB)
+/playwright-report/
+/test-results/
+/blob-report/
+playwright/.cache/
+
+# ─── Logs ─────────────────────────────────────────────────────────────────────
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# ─── Cobertura y tests ────────────────────────────────────────────────────────
+coverage/
+.nyc_output/
+
+# ─── Build / Compilados ───────────────────────────────────────────────────────
+dist/
+build/
+out/
+
+# ─── Sistema operativo ────────────────────────────────────────────────────────
+# Windows
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Linux
+*~
+
+# ─── Editores e IDEs ──────────────────────────────────────────────────────────
+# VS Code (conservar .vscode/settings.json si se quiere compartir config de equipo)
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+
+# JetBrains (WebStorm, IntelliJ)
+.idea/
+*.iml
+
+# Vim / Emacs
+*.swp
+*.swo
+.#*
+\#*#
+
+# ─── Misceláneos ──────────────────────────────────────────────────────────────
+*.pem
+*.key
+*.cert

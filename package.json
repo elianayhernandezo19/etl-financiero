@@ -1,0 +1,32 @@
+{
+  "name": "etl-financiero",
+  "version": "1.0.0",
+  "description": "ETL financiero académico — Análisis de Algoritmos",
+  "main": "app.js",
+  "type": "module",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "start": "node app.js",
+    "db:init": "node src/db/schema.js",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/analysis-algorithms/etl-financiero.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/analysis-algorithms/etl-financiero/issues"
+  },
+  "homepage": "https://github.com/analysis-algorithms/etl-financiero#readme",
+  "dependencies": {
+    "dotenv": "^17.3.1",
+    "node-cron": "^3.0.3",
+    "pg": "^8.20.0",
+    "playwright": "^1.58.2"
+  }
+}
