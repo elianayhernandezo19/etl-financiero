@@ -1,24 +1,96 @@
 /**
  * scraper.js
- * Módulo de extracción (E del ETL) usando Playwright
+ * Extractor financiero — extiende BaseScraper
  *
- * Principios de scraping ético aplicados:
- *  - Tiempos de espera entre acciones (throttle)
- *  - No se saltan captchas ni logins privados
- *  - Solo se accede a datos públicos de libre acceso
+ * Para agregar un nuevo activo: instanciar FinancialScraper y llamar
+ * extractFinancialData(symbol).
  *
- * ──────────────────────────────────────────────────
- *  TODO (para el estudiante):
- *  Reemplazar la lógica de ejemplo con selectores
- *  reales del portal financiero elegido
- * ──────────────────────────────────────────────────
+ * TODO (para el estudiante):
+ *  1. Ajustar waitForSelector al portal financiero elegido
+ *  2. Implementar _extractRows() con los selectores correctos
  */
-import { chromium } from 'playwright'
+import { BaseScraper } from '../core/index.js'
 import { env } from '../config/env.config.js'
-import { logger } from '../utils/logger.js'
 
-// Tiempo mínimo de espera entre acciones (ms) — scraping ético
-const POLITE_DELAY_MS = 2000
+export class FinancialScraper extends BaseScraper {
+
+  constructor(options = {}) {
+    super({
+      headless: true,
+      blockResources: true,
+      retryAttempts: 3,
+      ...options,
+    })
+    this.symbol = null
+  }
+
+  // ── Hook: se ejecuta después de start() ────────────────────────
+
+  async onAfterStart() {
+    this.logger.info(`Scraper listo para símbolo: ${this.symbol}`)
+  }
+
+  // ── API pública ─────────────────────────────────────────────────
+
+  /**
+   * Extrae datos históricos para el símbolo dado.
+   *
+   * @param {string} symbol - Identificador del activo (ej. "BVC", "ECOPETROL")
+   * @returns {Promise<Array<{date: string, open: number, close: number,
+   *           high: number, low: number, volume: number}>>}
+   */
+  async extractFinancialData(symbol) {
+    this.symbol = symbol
+
+    await this.start()
+    try {
+      return await this._extract()
+    } finally {
+      await this.close()
+    }
+  }
+
+  // ── Lógica interna de extracción ────────────────────────────────
+
+  async _extract() {
+    await this.goto(env.TARGET_URL)
+
+    // TODO: Reemplazar con el selector real del portal financiero
+    // Ejemplo Yahoo Finance:
+    //   await this.waitForSelector('table[data-testid="historical-prices"]')
+
+    // Espera cortés para contenido dinámico (mínimo 2000 ms — scraping ético)
+    await this.wait(2000)
+
+    // TODO: Implementar extracción real con this.evaluate() o this.page.$$eval()
+    //
+    // Ejemplo genérico:
+    //   const rows = await this.evaluate(() =>
+    //     Array.from(document.querySelectorAll('table tbody tr')).map((tr) => {
+    //       const tds = tr.querySelectorAll('td')
+    //       return {
+    //         date:   tds[0]?.textContent.trim(),
+    //         open:   parseFloat(tds[1]?.textContent.replace(/,/g, '')),
+    //         high:   parseFloat(tds[2]?.textContent.replace(/,/g, '')),
+    //         low:    parseFloat(tds[3]?.textContent.replace(/,/g, '')),
+    //         close:  parseFloat(tds[4]?.textContent.replace(/,/g, '')),
+    //         volume: parseInt(tds[6]?.textContent.replace(/,/g, ''), 10),
+    //       }
+    //     }).filter((r) => !isNaN(r.open))
+    //   )
+    //   return rows
+
+    this.logger.warn('Extracción no implementada — retornando arreglo vacío')
+    return []
+  }
+}
+
+// ── Función de compatibilidad para cron.job.js ─────────────────────────────
+export async function extractFinancialData(symbol) {
+  const scraper = new FinancialScraper()
+  return scraper.extractFinancialData(symbol)
+}
+
 
 /**
  * Espera cortés para no saturar el servidor

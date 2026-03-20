@@ -5,41 +5,74 @@ applyTo: "src/scrapers/**"
 
 # Guías de Scraping con Playwright
 
-## Principios de Scraping Ético
+## Regla Principal
 
-1. Siempre incluir `await delay()` entre acciones (mínimo 2000 ms)
-2. Usar `headless: true` en producción
-3. Identificar el cliente con un `userAgent` descriptivo
-4. Solo acceder a URLs públicas y sin autenticación
-5. No automatizar clics en formularios de login ni evadir captchas
-
-## Estructura Base del Scraper
+**Todo scraper del proyecto DEBE extender `BaseScraper`** (`src/core/base.scraper.js`).
+Nunca instanciar `chromium` o `Browser` directamente en un scraper concreto.
 
 ```js
-const browser = await chromium.launch({ headless: true })
-const context = await browser.newContext({ userAgent: '...' })
-const page    = await context.newPage()
+import { BaseScraper } from '../core/index.js'
 
-try {
-  await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 })
-  await delay()
-  // lógica de extracción
-} catch (err) {
-  logger.error(`Error: ${err.message}`)
-  return []
-} finally {
-  await browser.close()
+export class MiScraper extends BaseScraper {
+  constructor() {
+    super({ headless: true, debug: false })
+  }
+
+  async onAfterStart() {
+    // lógica post-inicio
+  }
+
+  async miMetodoDeExtraccion() {
+    await this.start()
+    try {
+      await this.goto('https://...')
+      await this.waitForSelector('table tbody')
+      return await this.evaluate(() => { /* extracción */ })
+    } finally {
+      await this.close()
+    }
+  }
 }
 ```
 
-- Siempre cerrar el navegador en el bloque `finally`
-- Retornar `[]` en caso de error, nunca lanzar la excepción hacia arriba sin capturar
+## Métodos Disponibles en BaseScraper
+
+| Método | Descripción |
+|---|---|
+| `this.goto(url)` | Navega con retry automático |
+| `this.waitForSelector(sel)` | Espera el selector con retry |
+| `this.wait(ms)` | Espera cortés (mínimo 2000 ms) |
+| `this.evaluate(fn, ...args)` | Ejecuta función en el contexto del browser |
+| `this.getText(sel)` | Extrae textContent |
+| `this.getAttribute(sel, attr)` | Extrae un atributo HTML |
+| `this.getSelectOptions(sel)` | Lista opciones de un `<select>` |
+| `this.click(sel)` | Clic con retry |
+| `this.type(sel, text)` | Escritura con retry |
+| `this.exists(sel)` | Comprueba si existe un selector |
+| `this.screenshot(path)` | Captura de pantalla para depuración |
+
+## Hooks Disponibles (override)
+
+```js
+async onAfterStart()  { /* se llama luego de start() */ }
+async onBeforeClose() { /* se llama antes de close() */ }
+```
+
+## Principios de Scraping Ético
+
+1. Siempre llamar `await this.wait(2000)` entre acciones relevantes
+2. `headless: true` en producción — solo `false` para depuración visual
+3. El `userAgent` está fijado en `BaseScraper` como herramienta académica
+4. Solo acceder a URLs públicas sin autenticación
+5. El bloqueo de imágenes/fuentes (`blockResources: true`) está activo por defecto
 
 ## Extracción de Tablas HTML
 
+Usar `this.evaluate()` para extraer datos directamente desde el DOM:
+
 ```js
-const rows = await page.$$eval('table tbody tr', (trs) =>
-  trs.map((tr) => {
+const rows = await this.evaluate(() =>
+  Array.from(document.querySelectorAll('table tbody tr')).map((tr) => {
     const tds = tr.querySelectorAll('td')
     return {
       date:   tds[0]?.textContent.trim(),
@@ -49,19 +82,21 @@ const rows = await page.$$eval('table tbody tr', (trs) =>
       close:  parseFloat(tds[4]?.textContent.replace(/,/g, '')),
       volume: parseInt(tds[6]?.textContent.replace(/,/g, ''), 10),
     }
-  })
+  }).filter((r) => !isNaN(r.open))
 )
 ```
 
-- Usar `replace(/,/g, '')` para limpiar separadores de miles antes de parsear
-- Filtrar filas con `NaN` antes de enviar a la BD: `rows.filter(r => !isNaN(r.open))`
+- Usar `replace(/,/g, '')` antes de parsear para limpiar separadores de miles
+- Siempre filtrar filas con `NaN` antes de enviar a la BD
 
-## Esperas
+## Errores Personalizados
 
-- Preferir `page.waitForSelector(selector)` sobre `page.waitForTimeout(ms)` cuando sea posible
-- Para contenido dinámico (React/Vue), esperar el selector del dato, no solo `domcontentloaded`
+Los errores están en `src/errors/index.js` y son lanzados automáticamente por `BaseScraper`:
 
-## Variables de Entorno
+| Error | Cuándo se lanza |
+|---|---|
+| `BrowserNotInitializedError` | Se llama un método sin hacer `start()` |
+| `NavigationError` | `goto()` falla tras todos los reintentos |
+| `SelectorNotFoundError` | `waitForSelector()` falla tras todos los reintentos |
+| `RetryLimitError` | Cualquier operación con retry supera el límite |
 
-- La URL objetivo se lee desde `env.TARGET_URL` (configurada en `.env`)
-- No hardcodear URLs dentro del scraper
