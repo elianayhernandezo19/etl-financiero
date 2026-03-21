@@ -15,19 +15,16 @@ import { BaseScraper } from '../core/index.js'
 
 export class MiScraper extends BaseScraper {
   constructor() {
-    super({ headless: true, debug: false })
+    super({ headless: true, blockResources: false })
   }
 
-  async onAfterStart() {
-    // lógica post-inicio
-  }
-
-  async miMetodoDeExtraccion() {
+  async extraerPorFecha(fecha) {
     await this.start()
     try {
       await this.goto('https://...')
-      await this.waitForSelector('table tbody')
-      return await this.evaluate(() => { /* extracción */ })
+      await this.wait(6000)  // esperar renderizado SPA
+      await this._seleccionarFecha(fecha)
+      return await this._extraerTabla()
     } finally {
       await this.close()
     }
@@ -41,15 +38,14 @@ export class MiScraper extends BaseScraper {
 |---|---|
 | `this.goto(url)` | Navega con retry automático |
 | `this.waitForSelector(sel)` | Espera el selector con retry |
-| `this.wait(ms)` | Espera cortés (mínimo 500 ms) |
+| `this.wait(ms)` | Espera cortés (mínimo 2000 ms) |
 | `this.evaluate(fn, ...args)` | Ejecuta función en el contexto del browser |
 | `this.getText(sel)` | Extrae textContent |
 | `this.getAttribute(sel, attr)` | Extrae un atributo HTML |
-| `this.getSelectOptions(sel)` | Lista opciones de un `<select>` |
 | `this.click(sel)` | Clic con retry |
-| `this.type(sel, text)` | Escritura con retry |
 | `this.exists(sel)` | Comprueba si existe un selector |
 | `this.screenshot(path)` | Captura de pantalla para depuración |
+| `this.page.fill(sel, val)` | Rellena un input (necesario para react inputs) |
 
 ## Hooks Disponibles (override)
 
@@ -64,30 +60,158 @@ async onBeforeClose() { /* se llama antes de close() */ }
 2. `headless: true` en producción — solo `false` para depuración visual
 3. El `userAgent` está fijado en `BaseScraper` como herramienta académica
 4. Solo acceder a URLs públicas sin autenticación
-5. El bloqueo de imágenes/fuentes (`blockResources: true`) está activo por defecto
+5. El bloqueo de recursos (`blockResources`) — **desactivar para SPAs** que necesitan su bundle JS
 
-## Extracción de Tablas HTML
+---
 
-Usar `this.evaluate()` para extraer datos directamente desde el DOM:
+## BVC: Sitio React SPA — Patrones Verificados
+
+### `blockResources: false` obligatorio para BVC
+
+BVC es una SPA React. Si `blockResources: true`, la app no carga.
+
+```js
+super({ headless: true, blockResources: false, defaultTimeout: 30000 })
+```
+
+### Selección de fecha con react-date-picker
+
+BVC usa `react-date-picker` (NO `<select>` dropdowns). Los inputs tienen `name="year"`, `name="month"`, `name="day"`.
+
+**Patrón correcto — usar `page.fill()`, NUNCA `page.type()`:**
+
+```js
+async _seleccionarFecha(fecha) {
+  const [anio, mes, dia] = fecha.split('/')      // 'YYYY/MM/DD'
+
+  await this.page.fill('input[name="year"]',  anio)
+  await this.page.fill('input[name="month"]', String(parseInt(mes)))  // sin cero inicial
+  await this.page.fill('input[name="day"]',   String(parseInt(dia)))  // sin cero inicial
+
+  // Confirmar con clic fuera del campo
+  await this.page.click('body', { position: { x: 10, y: 10 } })
+  await this.wait(2000)
+}
+```
+
+> ⚠️ `page.type()` no dispara los eventos sintéticos de React. Siempre usar `page.fill()`.
+
+### Esperas necesarias para BVC (SPA con carga lenta)
+
+```js
+await this.goto(url, { waitUntil: 'networkidle' })
+await this.wait(6000)   // renderizado inicial de la SPA
+// ... seleccionar fecha ...
+await this.wait(4000)   // esperar que la tabla se actualice con los nuevos datos
+```
+
+### Extracción de celdas — patrón `getCellValue` con `div[title]`
+
+Las celdas de las tablas BVC contienen un `<div title="valor_limpio">` interno
+con el valor sin formato HTML. Usarlo en lugar de `textContent`:
+
+```js
+const getCellValue = (td) => {
+  if (!td) return ''
+  const div = td.querySelector('div[title]')
+  if (div) {
+    const title = div.getAttribute('title')
+    // Ignorar "[object Object]" que BVC pone en la columna Variación %
+    if (title && title !== '[object Object]') return title.trim()
+  }
+  return (td.innerText ?? td.textContent ?? '').trim()
+}
+```
+
+### Parseo de números — `toFloat` para todos los valores
+
+BVC formatea los números con separadores de miles y decimales:
+- Precios: `"2,755"` → `2755`
+- Volúmenes: `"119,957,390,825.00"` → `119957390825`
+- Precios con decimales: `"3.8"` → `3.8`
+
+```js
+const toFloat = (txt) => {
+  if (!txt || txt === '-') return NaN
+  return parseFloat(txt.replace(/[^0-9.\-]/g, ''))
+}
+```
+
+> ⚠️ Nunca usar `parseInt` para valores de BVC — pierde los decimales.  
+> ⚠️ Nunca usar `Math.round()` sobre volúmenes numéricos — puede haber decimales reales.
+
+### Tabla única vs. mejor tabla (cuando hay varias en el DOM)
+
+Si la página puede tener más de una tabla, tomar la que tenga más filas:
+
+```js
+const tablas = Array.from(document.querySelectorAll(sel))
+const tabla = tablas.reduce(
+  (mejor, t) =>
+    t.querySelectorAll('tr').length > mejor.querySelectorAll('tr').length ? t : mejor,
+  tablas[0] ?? document.createElement('table')
+)
+```
+
+---
+
+## Columnas BVC — Mapeo Fijo
+
+### Mercado Local (Contado) — 11 columnas
+
+| Col | Campo | Usar |
+|---|---|---|
+| 0 | Nemotécnico | `symbol` |
+| 1 | Último precio | `close` → `toFloat` |
+| 2 | Variación % | skip (contiene `[object Object]`) |
+| 3 | Volúmenes | `volume` → `toFloat` |
+| 4 | Cantidad | skip |
+| 5 | Variación absoluta | skip |
+| 6 | Precio apertura | `open` → `toFloat` |
+| 7 | Precio máximo | `high` → `toFloat` |
+| 8 | Precio mínimo | `low` → `toFloat` |
+| 9 | Precio promedio | skip |
+| 10 | Emisor | skip |
+
+### Mercado Global Colombiano (MGC) — 7 columnas
+
+| Col | Campo | Usar |
+|---|---|---|
+| 0 | Nemotécnico | `symbol` |
+| 1 | Último precio | `close` → `toFloat` |
+| 2 | Variación % | skip |
+| 3 | Volúmenes | `volume` → `toFloat` |
+| 4 | Cantidad | skip |
+| 5 | Variación absoluta | skip |
+| 6 | Emisor / Nombre | `emisor` |
+
+> MGC no tiene Open/High/Low → asignar `open = high = low = close` al formatear.
+
+---
+
+## Extracción de Tablas HTML (patrón general)
 
 ```js
 const rows = await this.evaluate(() =>
   Array.from(document.querySelectorAll('table tbody tr')).map((tr) => {
     const tds = tr.querySelectorAll('td')
-    return {
-      date:   tds[0]?.textContent.trim(),
-      open:   parseFloat(tds[1]?.textContent.replace(/,/g, '')),
-      high:   parseFloat(tds[2]?.textContent.replace(/,/g, '')),
-      low:    parseFloat(tds[3]?.textContent.replace(/,/g, '')),
-      close:  parseFloat(tds[4]?.textContent.replace(/,/g, '')),
-      volume: parseInt(tds[6]?.textContent.replace(/,/g, ''), 10),
+    const toFloat = (txt) => {
+      if (!txt || txt === '-') return NaN
+      return parseFloat(txt.replace(/[^0-9.\-]/g, ''))
     }
-  }).filter((r) => !isNaN(r.open))
+    return {
+      open:   toFloat(tds[1]?.textContent),
+      close:  toFloat(tds[4]?.textContent),
+      volume: toFloat(tds[6]?.textContent),
+    }
+  }).filter((r) => !isNaN(r.close))
 )
 ```
 
-- Usar `replace(/,/g, '')` antes de parsear para limpiar separadores de miles
+- Usar `replace(/[^0-9.\-]/g, '')` para limpiar separadores de miles y moneda
 - Siempre filtrar filas con `NaN` antes de enviar a la BD
+
+---
 
 ## Errores Personalizados
 

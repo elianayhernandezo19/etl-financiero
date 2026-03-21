@@ -14,16 +14,58 @@ El objetivo es construir un pipeline ETL completamente automatizado que:
 - Maneje **diferencias de calendarios bursátiles** entre Colombia (BVC) y EE.UU. (NYSE/NASDAQ)
 - Se ejecute automáticamente con **node-cron** (después del cierre del mercado colombiano)
 
-Ver documentación completa en `docs/`.
+Ver documentación completa en `docs/` (organizada en 3 capítulos: `01-proyecto/`, `02-datos/`, `03-ingenieria/`).
 
 ## Fuentes de Datos
 
 ### Fuente 1: BVC (Bolsa de Valores de Colombia)
-- **URL**: `https://www.bvc.com.co/mercado-local-en-linea?tab=renta_variable`
-- **Sección**: Renta variable → Mercado local → Contado
-- **Filtro de fecha**: Selector dropdown en UI (un día a la vez)
-- **Datos**: Nemotécnico, Último precio (close), Precio apertura (open), Precio máximo (high), Precio mínimo (low), Volúmenes
-- Requiere Playwright para cargar JavaScript dinámico
+
+Es una **SPA React** (`bvc.com.co`) — requiere Playwright con `blockResources: false`.
+La selección de fecha usa **react-date-picker** (inputs `name="year"/"month"/"day"`),
+no un `<select>` dropdown. Usar `page.fill()`, no `page.type()`.
+
+El scraper extrae **dos sub-tabs en un mismo ciclo de navegador**:
+
+#### Sub-tab 1 — Mercado Local (Contado)
+```
+URL: https://www.bvc.com.co/mercado-local-en-linea?tab=renta-variable_mercado-local
+```
+Tabla con **11 columnas** — OHLCV completo:
+
+| Col | Dato BVC | Campo BD |
+|---|---|---|
+| 0 | Nemotécnico | `symbol` |
+| 1 | Último precio | `close` |
+| 3 | Volúmenes (COP) | `volume` |
+| 6 | Precio apertura | `open` |
+| 7 | Precio máximo | `high` |
+| 8 | Precio mínimo | `low` |
+
+Retorna `~31 activos` por día hábil. Los valores de precio están en COP sin decimales
+(ej. `2755`). El volumen es monetario en COP y puede tener decimales (ej. `119957390825`).
+
+#### Sub-tab 2 — Mercado Global Colombiano (MGC)
+```
+URL: https://www.bvc.com.co/mercado-local-en-linea?tab=renta-variable_mercado-global-colombiano
+```
+Tabla con **7 columnas** — **sin Open/High/Low**:
+
+| Col | Dato BVC | Campo BD |
+|---|---|---|
+| 0 | Nemotécnico | `symbol` |
+| 1 | Último precio | `close` |
+| 3 | Volúmenes (COP) | `volume` |
+| 6 | Emisor / Nombre | `emisor` |
+
+Como no hay O/H/L, se asigna `open = high = low = close` al guardar en `stock_data`.
+Retorna `~22–49 activos` (ETFs y acciones internacionales en COP, ej. `CSPXCO`, `VOOCO`).
+
+#### API pública que devuelve `extraerPorFecha(fecha)`
+```js
+const { local, global } = await scraper.extraerPorFecha('2026/03/20')
+// local.raw, local.formatted
+// global.raw, global.formatted
+```
 
 ### Fuente 2: Yahoo Finance
 - **URL histórico**: `https://finance.yahoo.com/quote/{SYMBOL}/history/`
@@ -33,7 +75,7 @@ Ver documentación completa en `docs/`.
 
 ## Portafolio de 22 Activos
 
-### Acciones colombianas (BVC)
+### Acciones colombianas (BVC Mercado Local)
 `ECOPETROL`, `ISA`, `GEB`, `PFCIBEST`, `CIBEST`, `PROMIGAS`, `CELSIA`, `CORFICOLCF`, `PFGRUPSURA`, `GRUPOSURA`, `NUTRESA`, `BOGOTA`
 
 ### ETFs globales (Yahoo Finance)
@@ -64,13 +106,19 @@ Ver documentación completa en `docs/`.
 etl-financiero/
 ├── app.js                    ← Punto de entrada
 ├── .env                      ← Variables de entorno (no commitear)
-├── docs/                     ← Documentación del proyecto
-│   ├── README.md
-│   ├── glosario.md           ← Términos financieros y técnicos
-│   ├── requerimiento-1-etl.md
-│   ├── arquitectura.md
-│   ├── fuentes-datos.md      ← BVC + Yahoo Finance detallado
-│   └── portafolio-activos.md ← Los 22 activos del portafolio
+├── docs/                     ← Documentación organizada en capítulos
+│   ├── README.md             ← Índice maestro del "libro"
+│   ├── 01-proyecto/          ← Contexto académico (sin código)
+│   │   ├── requerimiento-1-etl.md
+│   │   ├── portafolio-activos.md
+│   │   └── glosario.md
+│   ├── 02-datos/             ← Fuentes de datos: URLs, columnas, comportamiento
+│   │   ├── fuentes-datos.md  ← BVC + Yahoo Finance
+│   │   └── bvc-mercado-global-colombiano.md ← Detalle del tab MGC
+│   └── 03-ingenieria/        ← Diseño técnico del sistema
+│       └── arquitectura.md
+├── scripts/                  ← Scripts de prueba y desarrollo
+│   └── test-bvc-acciones.js  ← Prueba local + MGC en consola
 └── src/
     ├── config/env.config.js  ← Variables leídas con dotenv
     ├── core/
@@ -79,7 +127,10 @@ etl-financiero/
     ├── db/
     │   ├── connection.js     ← Pool de PostgreSQL
     │   └── schema.js         ← Creación de tablas
-    ├── scrapers/scraper.js   ← FinancialScraper extiende BaseScraper
+    ├── scrapers/
+    │   ├── bvc-acciones.scraper.js  ← Mercado Local + MGC (extraerPorFecha)
+    │   ├── bvc-indices.scraper.js   ← Índices accionarios BVC
+    │   └── scraper.js               ← FinancialScraper base
     ├── jobs/cron.job.js      ← Pipeline ETL + cron
     ├── errors/index.js       ← Errores personalizados del scraper
     └── utils/logger.js       ← Logging con timestamps

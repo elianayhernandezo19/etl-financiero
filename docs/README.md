@@ -1,4 +1,4 @@
-# Documentación — ETL Financiero
+# ETL Financiero — Documentación
 
 > Proyecto académico — Materia: Análisis de Algoritmos  
 > Universidad: UQ (UQVirtual)  
@@ -6,15 +6,48 @@
 
 ---
 
-## Índice de Documentos
+## Cómo leer esta documentación
 
-| Archivo | Descripción |
+La documentación está organizada como un libro con tres capítulos. Cada capítulo tiene su propio propósito:
+
+| Capítulo | Para qué sirve |
 |---|---|
-| [glosario.md](./glosario.md) | Términos financieros y técnicos explicados desde cero |
-| [requerimiento-1-etl.md](./requerimiento-1-etl.md) | Requerimiento 1: ETL completo con diagramas |
-| [arquitectura.md](./arquitectura.md) | Arquitectura del sistema con diagramas Mermaid |
-| [fuentes-datos.md](./fuentes-datos.md) | Guía detallada de las fuentes de datos (BVC + Yahoo Finance) |
-| [portafolio-activos.md](./portafolio-activos.md) | Portafolio de 20+ activos que se van a extraer |
+| [📚 01 — Proyecto](#capítulo-1-proyecto) | Contexto académico: qué pide la materia, qué activos usamos y el glosario |
+| [🌐 02 — Fuentes de Datos](#capítulo-2-fuentes-de-datos) | Dónde viven los datos: URLs, columnas, comportamiento de cada sitio |
+| [⚙️ 03 — Ingeniería](#capítulo-3-ingeniería) | Cómo está construido el sistema: arquitectura, scraping, base de datos |
+
+---
+
+## Capítulo 1 — Proyecto
+
+> *Contexto académico y financiero. Sin código.*
+
+| Documento | Descripción |
+|---|---|
+| [requerimiento-1-etl.md](./01-proyecto/requerimiento-1-etl.md) | Qué pide el requerimiento 1 de la materia, requisitos y estado |
+| [portafolio-activos.md](./01-proyecto/portafolio-activos.md) | Los 22 activos seleccionados (acciones BVC + ETFs + índices) |
+| [glosario.md](./01-proyecto/glosario.md) | Términos financieros y técnicos explicados desde cero |
+
+---
+
+## Capítulo 2 — Fuentes de Datos
+
+> *Dónde están los datos, cómo se navegan los sitios, qué devuelven.*
+
+| Documento | Descripción |
+|---|---|
+| [fuentes-datos.md](./02-datos/fuentes-datos.md) | Guía maestra: BVC + Yahoo Finance con URLs y estrategia de scraping |
+| [bvc-mercado-global-colombiano.md](./02-datos/bvc-mercado-global-colombiano.md) | Detalle del tab MGC: columnas reales, activos disponibles, diferencias con Mercado Local |
+
+---
+
+## Capítulo 3 — Ingeniería
+
+> *Cómo está construido el sistema. Para desarrolladores.*
+
+| Documento | Descripción |
+|---|---|
+| [arquitectura.md](./03-ingenieria/arquitectura.md) | Diagrama de clases y flujo completo del sistema ETL |
 
 ---
 
