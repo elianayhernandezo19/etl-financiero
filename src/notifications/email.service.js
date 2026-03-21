@@ -85,7 +85,13 @@ export class EmailService {
     const totalInsertados = resumen.fuentes.reduce((s, f) => s + f.insertados, 0)
     const hayErrores = resumen.errores.length > 0
     const estado = hayErrores ? '⚠️' : '✅'
-    return `${estado} ETL Financiero — ${resumen.modo} — ${totalInsertados} registros — ${resumen.fecha}`
+    const modoLabel = {
+      diario:   'Ejecución Diaria',
+      fecha:    'Fecha Única',
+      rango:    'Rango de Fechas',
+      backfill: 'Backfill Histórico',
+    }[resumen.modo] ?? resumen.modo
+    return `${estado} ETL Financiero — ${modoLabel} — ${totalInsertados} registros — ${resumen.fecha}`
   }
 
   // ── Construcción del HTML ────────────────────────────────────────────────

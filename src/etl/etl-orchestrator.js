@@ -43,15 +43,26 @@ export class EtlOrchestrator {
    * Ejecuta el ETL para una fecha específica.
    * Extrae BVC (local + global) + índices + ETFs Yahoo, inserta en BD y envía email.
    *
-   * @param {string} fechaISO — formato 'YYYY-MM-DD'
+   * @param {string} fechaISO     — formato 'YYYY-MM-DD'
+   * @param {object} [opciones]
+   * @param {string} [opciones.modo='fecha']            — modo reportado en el email
+   * @param {boolean} [opciones.incluirFinanciero=false] — agrega resumen de rendimientos (solo modo diario)
    * @returns {Promise<object>} — resumen de la ejecución
    */
-  async ejecutarFecha(fechaISO) {
+  async ejecutarFecha(fechaISO, opciones = {}) {
     const inicio = Date.now()
+    const modo = opciones.modo ?? 'fecha'
+    const incluirFinanciero = opciones.incluirFinanciero ?? false
+
     logger.info(`════════ ETL Fecha: ${fechaISO} ════════`)
 
     const fuentes = []
     const errores = []
+
+    // Variables para el resumen financiero (solo cuando incluirFinanciero=true)
+    let _regBvcLocal = []
+    let _regYahoo    = []
+    let _indicesRaw  = []
 
     // Convertir formato para BVC: 'YYYY-MM-DD' → 'YYYY/MM/DD'
     const fechaBVC = fechaISO.replace(/-/g, '/')
@@ -63,6 +74,7 @@ export class EtlOrchestrator {
 
       // Insertar Mercado Local
       if (bvc.local.registros.length > 0) {
+        if (incluirFinanciero) _regBvcLocal = bvc.local.registros
         const resLocal = await this.repository.insertarRegistros(bvc.local.registros, bvc.local.source)
         fuentes.push({
           source: bvc.local.source,
@@ -87,6 +99,8 @@ export class EtlOrchestrator {
       const indices = await this.extraction.extraerIndicesPorFecha(fechaBVC)
       errores.push(...indices.errores)
 
+      if (incluirFinanciero && indices.indicesRaw) _indicesRaw = indices.indicesRaw
+
       if (indices.registros.length > 0) {
         const resIdx = await this.repository.insertarRegistros(indices.registros, indices.source)
         fuentes.push({
@@ -105,6 +119,8 @@ export class EtlOrchestrator {
       const etfs = await this.extraction.extraerEtfsPorFecha(fechaISO)
       errores.push(...etfs.errores)
 
+      if (incluirFinanciero) _regYahoo = etfs.registros
+
       if (etfs.registros.length > 0) {
         const resEtf = await this.repository.insertarRegistros(etfs.registros, etfs.source)
         fuentes.push({
@@ -120,11 +136,14 @@ export class EtlOrchestrator {
 
     // ── Resumen y notificación ─────────────────────────────────────────
     const resumen = {
-      modo: 'fecha',
+      modo,
       fecha: fechaISO,
       duracionMs: Date.now() - inicio,
       fuentes,
       errores,
+      ...(incluirFinanciero
+        ? { datosFinancieros: this._construirDatosFinancieros(_regBvcLocal, _regYahoo, _indicesRaw) }
+        : {}),
     }
 
     await this.email.enviarResumenETL(resumen)
@@ -299,10 +318,9 @@ export class EtlOrchestrator {
     const fechaAnterior = this.calendar.anteriorDiaBursatil(hoyISO, MERCADO.COLOMBIA)
 
     logger.info(`[ETL] Modo diario — procesando ${fechaAnterior} (día bursátil anterior)`)
-    return this.ejecutarFecha(fechaAnterior)
+    return this.ejecutarFecha(fechaAnterior, { modo: 'diario', incluirFinanciero: true })
   }
 
-  // ── Métodos privados ──────────────────────────────────────────────────
 
   /**
    * Acumula resultados por fuente e inserta en BD.
@@ -324,6 +342,46 @@ export class EtlOrchestrator {
     const total = resumen.fuentes.reduce((s, f) => s + f.insertados, 0)
     const duracion = this._formatearDuracion(resumen.duracionMs)
     logger.info(`════════ ETL completado (${resumen.modo}) — ${total} registros — ${duracion} ════════`)
+  }
+
+  /**
+   * Construye el objeto datosFinancieros para el resumen financiero diario.
+   * Calcula rendimiento diario = (close - open) / open * 100.
+   * Complejidad: O(n) donde n = total de registros del día.
+   *
+   * @param {Array} regBvcLocal  — registros BVC Mercado Local
+   * @param {Array} regYahoo     — registros Yahoo Finance ETFs
+   * @param {Array} indicesRaw   — datos crudos del scraper de índices (con variacionPorcentual)
+   */
+  _construirDatosFinancieros(regBvcLocal, regYahoo, indicesRaw) {
+    const calcRend = (r) => r.open > 0 ? (r.close - r.open) / r.open * 100 : null
+
+    const accionesPerf = regBvcLocal
+      .filter(r => r.open > 0)
+      .map(r => ({
+        symbol:      r.symbol,
+        close:       r.close,
+        rendimiento: calcRend(r),
+        volume:      r.volume,
+      }))
+      .sort((a, b) => b.rendimiento - a.rendimiento)
+
+    const etfPerf = regYahoo
+      .filter(r => r.open > 0)
+      .map(r => ({
+        symbol:      r.symbol,
+        close:       r.close,
+        rendimiento: calcRend(r),
+      }))
+      .sort((a, b) => b.rendimiento - a.rendimiento)
+
+    const indicesPerf = (indicesRaw || []).map(idx => ({
+      nombre:    idx.indice,
+      valor:     idx.valorHoy,
+      variacion: idx.variacionPorcentual ?? 0,
+    }))
+
+    return { accionesPerf, etfPerf, indicesPerf }
   }
 
   _formatISO(date) {

@@ -139,6 +139,10 @@ export class ExtractionService {
         volume: 0,
       }))
 
+      // Conservar datos crudos para el resumen financiero diario
+      // (incluye variacionPorcentual que no cabe en stock_data)
+      resultado.indicesRaw = indices
+
       logger.info(`[Extraction] Índices BVC: ${resultado.registros.length} registros`)
     } catch (err) {
       logger.error(`[Extraction] Error extrayendo índices: ${err.message}`)

@@ -28,7 +28,6 @@
  * 2. Abre DevTools (F12) → Elements
  * 3. Busca el dropdown de fecha → copia su selector CSS
  * 4. Actualiza SELECTORES_FECHA o SELECTORES_TABLA abajo
- * 5. Los screenshots debug-bvc-*.png también te ayudan a ver qué cargó
  */
 
 import { BaseScraper } from '../core/index.js'
@@ -128,20 +127,12 @@ export class BvcIndicesScraper extends BaseScraper {
     this.logger.info(`Esperando renderizado Angular (${ESPERA_RENDER_MS}ms)...`)
     await this.wait(ESPERA_RENDER_MS)
 
-    // Screenshot 1: ver qué cargó la página inicial
-    await this.screenshot('debug-bvc-1-inicial.png')
-    this.logger.info('Screenshot guardado: debug-bvc-1-inicial.png')
-
     // ── PASO 3: Seleccionar la fecha en el dropdown ─────────────────────────
     await this._seleccionarFecha(fecha)
 
     // ── PASO 4: Esperar actualización de la tabla ────────────────────────────
     this.logger.info(`Esperando actualización de datos (${ESPERA_ACTUALIZACION_MS}ms)...`)
     await this.wait(ESPERA_ACTUALIZACION_MS)
-
-    // Screenshot 2: ver la tabla con la fecha seleccionada
-    await this.screenshot('debug-bvc-2-tabla.png')
-    this.logger.info('Screenshot guardado: debug-bvc-2-tabla.png')
 
     // ── PASO 5: Extraer los datos de la tabla ────────────────────────────────
     const datos = await this._extraerTabla(fecha)
@@ -264,7 +255,6 @@ export class BvcIndicesScraper extends BaseScraper {
     if (!selectorTabla) {
       this.logger.warn(
         'No se encontró tabla en la página.\n' +
-        '  → Revisa debug-bvc-2-tabla.png para ver el estado visual.\n' +
         '  → Usa HEADLESS=false y F12 para inspeccionar el DOM.'
       )
       await this._logHtmlDiagnostico()
