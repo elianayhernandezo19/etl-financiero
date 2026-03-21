@@ -98,5 +98,53 @@ Los errores están en `src/errors/index.js` y son lanzados automáticamente por 
 | `BrowserNotInitializedError` | Se llama un método sin hacer `start()` |
 | `NavigationError` | `goto()` falla tras todos los reintentos |
 | `SelectorNotFoundError` | `waitForSelector()` falla tras todos los reintentos |
+
+## Fuentes de Datos Conocidas
+
+### BVC — Renta Variable (acciones colombianas)
+```
+URL: https://www.bvc.com.co/mercado-local-en-linea?tab=renta_variable
+Sección: Renta variable → Mercado local → Contado
+```
+- La tabla se carga con JavaScript; siempre `waitForSelector` antes de `evaluate`
+- El selector de fecha está en un `<div>` dropdown — hacer clic para cambiar fecha
+- Columnas en la tabla: Nemotécnico, Último precio, Variación %, Volúmenes, Cantidad, Variación absoluta, Precio apertura, Precio máximo, Precio mínimo, Precio promedio
+- Mapeo a BD: `Nemotécnico → symbol`, `Precio apertura → open`, `Precio máximo → high`, `Precio mínimo → low`, `Último precio → close`, `Volúmenes → volume`
+- Números con comas como separador de miles: usar `replace(/,/g, '')` antes de `parseFloat`
+
+### BVC — Índices Accionarios
+```
+URL: https://www.bvc.com.co/mercado-local-en-linea?tab=indices_accionarios
+```
+- Sub-pestañas: Accionarios | Renta fija | Mercado monetario
+- Columnas: Índices, Valor hoy, Valor ayer, Variación absoluta, Variación porcentual
+- Para esta tabla: `open = valor_ayer`, `close = valor_hoy`
+
+### Yahoo Finance — Histórico de ETFs
+```
+URL: https://finance.yahoo.com/quote/{SYMBOL}/history/
+CSV: https://query1.finance.yahoo.com/v7/finance/download/{SYMBOL}?period1={UNIX}&period2={UNIX}&interval=1d&events=history
+```
+- Símbolos del portafolio: `VOO`, `SPY`, `QQQ`, `IVV`, `EEM`, `GLD`
+- Columnas CSV: Date, Open, High, Low, Close*, Adj Close, Volume
+- Fechas en formato `YYYY-MM-DD` (ya ISO, sin conversión)
+- Números sin comas (punto decimal)
+
+## Portafolio Completo de Activos
+
+```javascript
+// Acciones BVC (scraping desde bvc.com.co)
+const ACTIVOS_BVC = [
+  'ECOPETROL', 'ISA', 'GEB', 'PFCIBEST', 'CIBEST',
+  'PROMIGAS', 'CELSIA', 'CORFICOLCF', 'PFGRUPSURA',
+  'GRUPOSURA', 'NUTRESA', 'BOGOTA'
+]
+
+// ETFs globales (scraping desde Yahoo Finance)
+const ETFS_GLOBALES = ['VOO', 'SPY', 'QQQ', 'IVV', 'EEM', 'GLD']
+
+// Índices BVC (referencia de mercado)
+const INDICES_BVC = ['MSCI COLCAP', 'COLIR', 'COLTES', 'COLIBR']
+```
 | `RetryLimitError` | Cualquier operación con retry supera el límite |
 

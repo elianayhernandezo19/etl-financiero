@@ -57,3 +57,35 @@ const query = `
 | high     | NUMERIC(12,4)   | number       |
 | low      | NUMERIC(12,4)   | number       |
 | volume   | BIGINT          | number (int) |
+
+## Consultas Útiles del Proyecto
+
+```sql
+-- Ver cobertura de datos por símbolo
+SELECT symbol, COUNT(*) as registros, MIN(date) as inicio, MAX(date) as fin
+FROM stock_data
+GROUP BY symbol ORDER BY registros DESC;
+
+-- Verificar activos con menos de 1000 registros (posibles vacíos)
+SELECT symbol, COUNT(*) as registros
+FROM stock_data GROUP BY symbol HAVING COUNT(*) < 1000;
+
+-- Obtener serie temporal de un activo para análisis
+SELECT date, open, high, low, close, volume
+FROM stock_data WHERE symbol = 'ECOPETROL'
+ORDER BY date ASC;
+
+-- Comparar dos activos en el mismo rango de fechas
+SELECT a.date, a.close AS ecopetrol, b.close AS voo
+FROM stock_data a
+JOIN stock_data b ON a.date = b.date
+WHERE a.symbol = 'ECOPETROL' AND b.symbol = 'VOO'
+ORDER BY a.date;
+```
+
+## Símbolos Válidos del Portafolio
+
+Los únicos símbolos que deben insertarse son los del portafolio de 22 activos:
+- **BVC Colombia**: `ECOPETROL`, `ISA`, `GEB`, `PFCIBEST`, `CIBEST`, `PROMIGAS`, `CELSIA`, `CORFICOLCF`, `PFGRUPSURA`, `GRUPOSURA`, `NUTRESA`, `BOGOTA`
+- **ETFs globales**: `VOO`, `SPY`, `QQQ`, `IVV`, `EEM`, `GLD`
+- **Índices BVC**: `MSCI COLCAP`, `COLIR`, `COLTES`, `COLIBR`
