@@ -103,7 +103,6 @@ export class BvcAccionesScraper extends BaseScraper {
     // PASO 2: Esperar renderizado
     this.logger.info(`Esperando renderizado SPA (${ESPERA_RENDER_MS}ms)...`)
     await this.wait(ESPERA_RENDER_MS)
-    await this.screenshot('debug-bvc-rv-1-inicial.png')
 
     // PASO 3: Seleccionar fecha
     await this._seleccionarFecha(fecha)
@@ -111,7 +110,6 @@ export class BvcAccionesScraper extends BaseScraper {
     // PASO 4: Esperar actualización
     this.logger.info(`Esperando actualización de datos (${ESPERA_ACTUALIZACION_MS}ms)...`)
     await this.wait(ESPERA_ACTUALIZACION_MS)
-    await this.screenshot('debug-bvc-rv-2-tabla.png')
 
     // PASO 5: Extraer datos crudos de la tabla
     const raw = await this._extraerTabla()
@@ -157,7 +155,6 @@ export class BvcAccionesScraper extends BaseScraper {
 
     this.logger.info(`Esperando actualización de datos (${ESPERA_ACTUALIZACION_MS}ms)...`)
     await this.wait(ESPERA_ACTUALIZACION_MS)
-    await this.screenshot('debug-bvc-mgc-tabla.png')
 
     const raw = await this._extraerTablaGlobal()
     this.logger.info(`Mercado Global: ${raw.length} activos encontrados`)
