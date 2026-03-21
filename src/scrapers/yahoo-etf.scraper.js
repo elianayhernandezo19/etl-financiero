@@ -133,7 +133,9 @@ export class YahooEtfScraper extends BaseScraper {
 
   _buildUrl(symbol, desde, hasta) {
     const p1 = toUnix(desde)
-    const p2 = toUnix(hasta)
+    // period2 debe ser el día siguiente a medianoche UTC para que Yahoo incluya
+    // el día «hasta» completo. Si period1 == period2, la ventana es 0 y devuelve vacío.
+    const p2 = toUnix(hasta) + 86400
     return `${YAHOO_API_BASE}/${symbol}?period1=${p1}&period2=${p2}&interval=1d&includeAdjustedClose=true`
   }
 
