@@ -77,7 +77,8 @@ function mostrarAyuda() {
     node app.js --now                        Ejecuta ETL del día hábil anterior
     node app.js --fecha 2026/03/20           Ejecuta ETL para una fecha específica
     node app.js --rango 2026/03/17 2026/03/21  Ejecuta ETL para un rango de fechas
-    node app.js --backfill                   Backfill histórico desde 2021-01-01
+    node app.js --backfill                   Backfill histórico desde 2021-01-01 (secuencial)
+    node app.js --backfill-paralelo 5        Backfill con N workers en paralelo
     node app.js --help                       Muestra esta ayuda
   `)
 }
