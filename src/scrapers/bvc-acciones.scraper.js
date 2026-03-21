@@ -2,34 +2,28 @@
  * bvc-acciones.scraper.js
  * ──────────────────────────────────────────────────────────────────────────────
  * Extrae datos OHLCV de acciones colombianas desde BVC Renta Variable.
+ * En el mismo ciclo extrae dos sub-tabs:
  *
- * PÁGINA OBJETIVO
- *   https://www.bvc.com.co/mercado-local-en-linea?tab=renta-variable_mercado-local
- *   Sección: Renta variable → Mercado local (Contado)
+ * 1. MERCADO LOCAL (Contado) — 11 columnas
+ *    URL: ?tab=renta-variable_mercado-local
+ *    Cols: 0-Nemotécnico, 1-Close, 2-Var%, 3-Volúmenes, 4-Cantidad,
+ *          5-VarAbs, 6-Open, 7-High, 8-Low, 9-Promedio, 10-Emisor
  *
- * COLUMNAS DE LA TABLA (orden fijo en BVC)
- * ─────────────────────────────────────────
- *   Col 0:  Nemotécnico         → symbol
- *   Col 1:  Último precio       → close
- *   Col 2:  Variación %         → (skip)
- *   Col 3:  Volúmenes           → volume
- *   Col 4:  Cantidad            → (skip)
- *   Col 5:  Variación absoluta  → (skip)
- *   Col 6:  Precio apertura     → open
- *   Col 7:  Precio máximo       → high
- *   Col 8:  Precio mínimo       → low
- *   Col 9:  Precio promedio     → (skip)
- *   Col 10: Emisor / Nombre     → (skip)
+ * 2. MERCADO GLOBAL COLOMBIANO (MGC) — 7 columnas
+ *    URL: ?tab=renta-variable_mercado-global-colombiano
+ *    Cols: 0-Nemotécnico, 1-Close, 2-Var%, 3-Volúmenes, 4-Cantidad,
+ *          5-VarAbs, 6-Emisor
+ *    ⚠ MGC NO tiene open/high/low → se asigna open=high=low=close
  *
  * La tabla solo muestra UN DÍA a la vez. Para histórico se debe iterar fechas.
- * El selector "Contado" ya viene activo por defecto.
  */
 
 import { BaseScraper } from '../core/index.js'
 
 // ── Constantes ────────────────────────────────────────────────────────────────
 
-const BVC_URL = 'https://www.bvc.com.co/mercado-local-en-linea?tab=renta-variable_mercado-local'
+const BVC_LOCAL_URL  = 'https://www.bvc.com.co/mercado-local-en-linea?tab=renta-variable_mercado-local'
+const BVC_GLOBAL_URL = 'https://www.bvc.com.co/mercado-local-en-linea?tab=renta-variable_mercado-global-colombiano'
 
 /**
  * Selectores candidatos para la tabla de datos.
@@ -80,19 +74,20 @@ export class BvcAccionesScraper extends BaseScraper {
   // ── API pública ─────────────────────────────────────────────────────────────
 
   /**
-   * Extrae las acciones de renta variable para la fecha indicada.
+   * Extrae acciones de Mercado Local y Mercado Global Colombiano
+   * para la fecha indicada, en un solo ciclo de navegador.
    *
-   * Complejidad: O(n) donde n = número de filas en la tabla.
+   * Complejidad: O(n + m) donde n = filas local, m = filas global.
    *
    * @param {string} fecha - Formato 'YYYY/MM/DD', ej. '2026/03/19'
-   * @returns {Promise<{ raw: Array, formatted: Array }>}
-   *   raw       → datos crudos tal como salen de la tabla
-   *   formatted → datos transformados al esquema stock_data
+   * @returns {Promise<{ local: { raw, formatted }, global: { raw, formatted } }>}
    */
   async extraerPorFecha(fecha) {
     await this.start()
     try {
-      return await this._extraer(fecha)
+      const local  = await this._extraerLocal(fecha)
+      const global = await this._extraerGlobal(fecha)
+      return { local, global }
     } finally {
       await this.close()
     }
@@ -100,10 +95,10 @@ export class BvcAccionesScraper extends BaseScraper {
 
   // ── Lógica interna ──────────────────────────────────────────────────────────
 
-  async _extraer(fecha) {
+  async _extraerLocal(fecha) {
     // PASO 1: Navegar
-    this.logger.info(`Navegando a BVC Renta Variable → ${BVC_URL}`)
-    await this.goto(BVC_URL, { waitUntil: 'networkidle' })
+    this.logger.info(`Navegando a BVC Mercado Local → ${BVC_LOCAL_URL}`)
+    await this.goto(BVC_LOCAL_URL, { waitUntil: 'networkidle' })
 
     // PASO 2: Esperar renderizado
     this.logger.info(`Esperando renderizado SPA (${ESPERA_RENDER_MS}ms)...`)
@@ -120,7 +115,7 @@ export class BvcAccionesScraper extends BaseScraper {
 
     // PASO 5: Extraer datos crudos de la tabla
     const raw = await this._extraerTabla()
-    this.logger.info(`Extracción completada: ${raw.length} acciones encontradas`)
+    this.logger.info(`Mercado Local: ${raw.length} acciones encontradas`)
 
     // PASO 6: Transformar al formato stock_data — O(n)
     const fechaISO = fecha.replace(/\//g, '-')
@@ -138,6 +133,116 @@ export class BvcAccionesScraper extends BaseScraper {
       .filter((r) => !isNaN(r.close) && r.close > 0)
 
     return { raw, formatted }
+  }
+
+  // ── Mercado Global Colombiano ───────────────────────────────────────────────
+
+  /**
+   * Navega al tab MGC y extrae la tabla global.
+   * Reutiliza el navegador ya abierto.
+   *
+   * Columnas MGC (7 columnas):
+   *   0: Nemotécnico  1: Último precio  2: Var %  3: Volúmenes
+   *   4: Cantidad  5: Var absoluta  6: Emisor
+   * ⚠ No tiene open/high/low → se usa close para los tres.
+   */
+  async _extraerGlobal(fecha) {
+    this.logger.info(`Navegando a BVC Mercado Global → ${BVC_GLOBAL_URL}`)
+    await this.goto(BVC_GLOBAL_URL, { waitUntil: 'networkidle' })
+
+    this.logger.info(`Esperando renderizado SPA (${ESPERA_RENDER_MS}ms)...`)
+    await this.wait(ESPERA_RENDER_MS)
+
+    await this._seleccionarFecha(fecha)
+
+    this.logger.info(`Esperando actualización de datos (${ESPERA_ACTUALIZACION_MS}ms)...`)
+    await this.wait(ESPERA_ACTUALIZACION_MS)
+    await this.screenshot('debug-bvc-mgc-tabla.png')
+
+    const raw = await this._extraerTablaGlobal()
+    this.logger.info(`Mercado Global: ${raw.length} activos encontrados`)
+
+    const fechaISO = fecha.replace(/\//g, '-')
+    const formatted = raw
+      .filter((r) => r.symbol && r.symbol.length > 0)
+      .map((r) => ({
+        symbol: r.symbol,
+        date:   fechaISO,
+        open:   r.close,   // MGC no tiene open → usar close
+        high:   r.close,   // MGC no tiene high → usar close
+        low:    r.close,   // MGC no tiene low  → usar close
+        close:  r.close,
+        volume: r.volume,
+      }))
+      .filter((r) => !isNaN(r.close) && r.close > 0)
+
+    return { raw, formatted }
+  }
+
+  /**
+   * Extrae la tabla del Mercado Global Colombiano (7 columnas).
+   * Complejidad: O(m) — una pasada sobre las m filas.
+   *
+   * @returns {Promise<Array>}
+   */
+  async _extraerTablaGlobal() {
+    let selectorTabla = null
+    for (const sel of SELECTORES_TABLA) {
+      if (await this.exists(sel)) {
+        selectorTabla = sel
+        this.logger.info(`Tabla global encontrada: "${selectorTabla}"`)
+        break
+      }
+    }
+
+    if (!selectorTabla) {
+      this.logger.warn('No se encontró tabla MGC en la página.')
+      return []
+    }
+
+    const filas = await this.evaluate((sel) => {
+      const getCellValue = (td) => {
+        if (!td) return ''
+        const div = td.querySelector('div[title]')
+        if (div) {
+          const title = div.getAttribute('title')
+          if (title && title !== '[object Object]') return title.trim()
+        }
+        return (td.innerText ?? td.textContent ?? '').trim()
+      }
+
+      const toFloat = (txt) => {
+        if (!txt || txt === '-') return NaN
+        return parseFloat(txt.replace(/[^0-9.\-]/g, ''))
+      }
+
+      const tablas = Array.from(document.querySelectorAll(sel))
+      const tabla = tablas.reduce(
+        (mejor, t) =>
+          t.querySelectorAll('tr').length > mejor.querySelectorAll('tr').length ? t : mejor,
+        tablas[0] ?? document.createElement('table')
+      )
+
+      let rows = Array.from(tabla.querySelectorAll('tbody tr'))
+      if (rows.length === 0) {
+        rows = Array.from(tabla.querySelectorAll('tr'))
+          .filter((tr) => tr.querySelectorAll('td').length >= 5)
+      }
+
+      // Mapeo MGC: Col 0=symbol, 1=close, 3=volume, 6=emisor
+      return rows.map((tr) => {
+        const tds = Array.from(tr.querySelectorAll('td'))
+        return {
+          symbol: getCellValue(tds[0]),
+          close:  toFloat(getCellValue(tds[1])),
+          volume: Math.round(toFloat(getCellValue(tds[3]))),
+          emisor: getCellValue(tds[6]),
+        }
+      })
+    }, selectorTabla)
+
+    this.logger.info(`Filas MGC extraídas del DOM: ${filas.length}`)
+    return filas.filter((r) => r.symbol.length > 0 && !isNaN(r.close))
   }
 
   /**
