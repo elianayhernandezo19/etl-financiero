@@ -1,4 +1,4 @@
-x/**
+/**
  * test-bvc-acciones.js
  * ──────────────────────────────────────────────────────────────────────────────
  * Script de prueba para extraer acciones de BVC Renta Variable.

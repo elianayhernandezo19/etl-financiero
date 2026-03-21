@@ -235,7 +235,7 @@ export class BvcAccionesScraper extends BaseScraper {
         return {
           symbol: getCellValue(tds[0]),
           close:  toFloat(getCellValue(tds[1])),
-          volume: Math.round(toFloat(getCellValue(tds[3]))),
+          volume: toFloat(getCellValue(tds[3])),
           emisor: getCellValue(tds[6]),
         }
       })
@@ -326,11 +326,6 @@ export class BvcAccionesScraper extends BaseScraper {
         return parseFloat(txt.replace(/[^0-9.\-]/g, ''))
       }
 
-      const toInt = (txt) => {
-        if (!txt || txt === '-') return NaN
-        return parseInt(txt.replace(/[^0-9\-]/g, ''), 10)
-      }
-
       // Tomar la tabla con más filas
       const tablas = Array.from(document.querySelectorAll(sel))
       const tabla = tablas.reduce(
@@ -354,7 +349,7 @@ export class BvcAccionesScraper extends BaseScraper {
         return {
           symbol: getCellValue(tds[0]),
           close:  toFloat(getCellValue(tds[1])),
-          volume: Math.round(toFloat(getCellValue(tds[3]))),
+          volume: toFloat(getCellValue(tds[3])),
           open:   toFloat(getCellValue(tds[6])),
           high:   toFloat(getCellValue(tds[7])),
           low:    toFloat(getCellValue(tds[8])),
