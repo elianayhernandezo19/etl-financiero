@@ -23,7 +23,7 @@ const CREATE_TABLE = `
     close       NUMERIC(12,4),
     high        NUMERIC(12,4),
     low         NUMERIC(12,4),
-    volume      BIGINT,
+    volume      NUMERIC(20,2),
     inserted_at TIMESTAMPTZ  DEFAULT NOW(),
 
     UNIQUE (symbol, date, source)

@@ -97,23 +97,23 @@ export class BvcAccionesScraper extends BaseScraper {
 
   async _extraerLocal(fecha) {
     // PASO 1: Navegar
-    this.logger.info(`Navegando a BVC Mercado Local → ${BVC_LOCAL_URL}`)
+    this.logger.debug(`Navegando a BVC Mercado Local → ${BVC_LOCAL_URL}`)
     await this.goto(BVC_LOCAL_URL, { waitUntil: 'domcontentloaded' })
 
     // PASO 2: Esperar renderizado
-    this.logger.info(`Esperando renderizado SPA (${ESPERA_RENDER_MS}ms)...`)
+    this.logger.debug(`Esperando renderizado SPA (${ESPERA_RENDER_MS}ms)...`)
     await this.wait(ESPERA_RENDER_MS)
 
     // PASO 3: Seleccionar fecha
     await this._seleccionarFecha(fecha)
 
     // PASO 4: Esperar actualización
-    this.logger.info(`Esperando actualización de datos (${ESPERA_ACTUALIZACION_MS}ms)...`)
+    this.logger.debug(`Esperando actualización de datos (${ESPERA_ACTUALIZACION_MS}ms)...`)
     await this.wait(ESPERA_ACTUALIZACION_MS)
 
     // PASO 5: Extraer datos crudos de la tabla
     const raw = await this._extraerTabla()
-    this.logger.info(`Mercado Local: ${raw.length} acciones encontradas`)
+    this.logger.info(`Mercado Local: ${raw.length} acciones — ${fecha}`)
 
     // PASO 6: Transformar al formato stock_data — O(n)
     const fechaISO = fecha.replace(/\//g, '-')
@@ -148,16 +148,16 @@ export class BvcAccionesScraper extends BaseScraper {
     this.logger.info(`Navegando a BVC Mercado Global → ${BVC_GLOBAL_URL}`)
     await this.goto(BVC_GLOBAL_URL, { waitUntil: 'domcontentloaded' })
 
-    this.logger.info(`Esperando renderizado SPA (${ESPERA_RENDER_MS}ms)...`)
+    this.logger.debug(`Esperando renderizado SPA (${ESPERA_RENDER_MS}ms)...`)
     await this.wait(ESPERA_RENDER_MS)
 
     await this._seleccionarFecha(fecha)
 
-    this.logger.info(`Esperando actualización de datos (${ESPERA_ACTUALIZACION_MS}ms)...`)
+    this.logger.debug(`Esperando actualización de datos (${ESPERA_ACTUALIZACION_MS}ms)...`)
     await this.wait(ESPERA_ACTUALIZACION_MS)
 
     const raw = await this._extraerTablaGlobal()
-    this.logger.info(`Mercado Global: ${raw.length} activos encontrados`)
+    this.logger.info(`Mercado Global: ${raw.length} activos — ${fecha}`)
 
     const fechaISO = fecha.replace(/\//g, '-')
     const formatted = raw
@@ -187,7 +187,7 @@ export class BvcAccionesScraper extends BaseScraper {
     for (const sel of SELECTORES_TABLA) {
       if (await this.exists(sel)) {
         selectorTabla = sel
-        this.logger.info(`Tabla global encontrada: "${selectorTabla}"`)
+        this.logger.debug(`Tabla global encontrada: "${selectorTabla}"`)
         break
       }
     }
@@ -238,7 +238,7 @@ export class BvcAccionesScraper extends BaseScraper {
       })
     }, selectorTabla)
 
-    this.logger.info(`Filas MGC extraídas del DOM: ${filas.length}`)
+    this.logger.debug(`Filas MGC extraídas del DOM: ${filas.length}`)
     return filas.filter((r) => r.symbol.length > 0 && !isNaN(r.close))
   }
 
@@ -247,7 +247,7 @@ export class BvcAccionesScraper extends BaseScraper {
    * @param {string} fecha - 'YYYY/MM/DD'
    */
   async _seleccionarFecha(fecha) {
-    this.logger.info(`Configurando fecha: ${fecha}`)
+    this.logger.debug(`Configurando fecha: ${fecha}`)
     const [anio, mes, dia] = fecha.split('/')
 
     // react-date-picker con inputs individuales
@@ -256,7 +256,7 @@ export class BvcAccionesScraper extends BaseScraper {
                          await this.exists('input[name="day"]')
 
     if (tieneInputs) {
-      this.logger.info('react-date-picker detectado. Llenando año, mes y día...')
+      this.logger.debug('react-date-picker: llenando año, mes y día...')
       await this.page.fill('input[name="year"]', anio)
       await this.page.fill('input[name="month"]', String(parseInt(mes)))
       await this.page.fill('input[name="day"]', String(parseInt(dia)))
@@ -264,7 +264,7 @@ export class BvcAccionesScraper extends BaseScraper {
       // Clic fuera para confirmar la fecha
       await this.page.click('body', { position: { x: 10, y: 10 } })
       await this.wait(500)
-      this.logger.info(`Fecha ${fecha} ingresada correctamente`)
+      this.logger.debug(`Fecha ${fecha} ingresada`)
       return
     }
 
@@ -291,7 +291,7 @@ export class BvcAccionesScraper extends BaseScraper {
     for (const sel of SELECTORES_TABLA) {
       if (await this.exists(sel)) {
         selectorTabla = sel
-        this.logger.info(`Tabla encontrada: "${selectorTabla}"`)
+        this.logger.debug(`Tabla encontrada: "${selectorTabla}"`)
         break
       }
     }

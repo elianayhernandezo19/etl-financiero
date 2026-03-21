@@ -411,19 +411,27 @@ export class EtlOrchestrator {
    * @param {import('../services/extraction.service.js').ExtractionService} extraction
    */
   async _procesarBatchBVC(dias, workerId, totalWorkers, extraction) {
-    const tag = `[Worker ${workerId}/${totalWorkers}]`
-    logger.info(`${tag} Iniciando: ${dias.length} días (${dias[0]} → ${dias[dias.length - 1]})`)
+    const W   = workerId
+    const TOT = totalWorkers
+    const tag = `W${String(W).padStart(2,'0')}/${TOT}`
+
+    logger.worker(W, TOT, `Inicio — ${dias.length} días  [${dias[0]} → ${dias[dias.length - 1]}]`)
 
     const fuentes = {}
     const errores = []
+    let insertadosTotal = 0
+    let fallidos = 0
+    let milestoneAnterior = -1
 
     for (let i = 0; i < dias.length; i++) {
       const fechaISO = dias[i]
       const fechaBVC = fechaISO.replace(/-/g, '/')
 
-      if ((i + 1) % 25 === 0 || i === 0) {
-        const pct = Math.round((i + 1) / dias.length * 100)
-        logger.info(`${tag} Progreso: ${i + 1}/${dias.length} (${pct}%) — ${fechaISO}`)
+      // Mostrar progreso cada 10% (no cada 25 fechas fijas)
+      const pct = Math.floor((i + 1) / dias.length * 10) * 10
+      if (pct !== milestoneAnterior) {
+        milestoneAnterior = pct
+        logger.worker(W, TOT, `${String(pct).padStart(3)}%  (${i + 1}/${dias.length})  —  ${fechaISO}`)
       }
 
       try {
@@ -437,6 +445,8 @@ export class EtlOrchestrator {
             fuentes[source].extraidos  += registros.length
             fuentes[source].insertados += res.insertados
             fuentes[source].omitidos   += res.omitidos
+            insertadosTotal += res.insertados
+            fallidos += (res.fallidos ?? 0)
           }
         }
 
@@ -448,14 +458,17 @@ export class EtlOrchestrator {
           fuentes[indices.source].extraidos  += indices.registros.length
           fuentes[indices.source].insertados += res.insertados
           fuentes[indices.source].omitidos   += res.omitidos
+          insertadosTotal += res.insertados
+          fallidos += (res.fallidos ?? 0)
         }
       } catch (err) {
-        logger.error(`${tag} Error BVC ${fechaISO}: ${err.message}`)
-        errores.push({ source: 'bvc', mensaje: `[W${workerId}] ${fechaISO}: ${err.message}` })
+        logger.error(`[${tag}] Error BVC ${fechaISO}: ${err.message}`)
+        errores.push({ source: 'bvc', mensaje: `[W${W}] ${fechaISO}: ${err.message}` })
       }
     }
 
-    logger.info(`${tag} ✅ Completado — ${dias.length} días procesados`)
+    const resumenFallidos = fallidos > 0 ? `  \x1b[31m${fallidos} FALLIDOS→logs/failed-inserts.ndjson\x1b[0m` : ''
+    logger.worker(W, TOT, `✅ Completado — ${dias.length} días — +${insertadosTotal} registros${resumenFallidos}`)
     return { fuentes, errores }
   }
 

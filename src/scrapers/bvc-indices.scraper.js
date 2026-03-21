@@ -116,27 +116,25 @@ export class BvcIndicesScraper extends BaseScraper {
 
   async _extraer(fecha) {
     // ── PASO 1: Navegar a la página ──────────────────────────────────────────
-    this.logger.info(`Navegando a BVC Índices Accionarios → ${BVC_URL}`)
+    this.logger.debug(`Navegando a BVC Índices → ${BVC_URL}`)
 
     // networkidle espera a que no haya peticiones HTTP activas (ideal para SPAs)
     await this.goto(BVC_URL, { waitUntil: 'domcontentloaded' })
 
     // ── PASO 2: Esperar que Angular renderice el contenido ───────────────────
-    // Angular descarga módulos y hace peticiones a su API interna antes de
-    // mostrar la tabla. Sin este wait, el DOM estará vacío.
-    this.logger.info(`Esperando renderizado Angular (${ESPERA_RENDER_MS}ms)...`)
+    this.logger.debug(`Esperando renderizado Angular (${ESPERA_RENDER_MS}ms)...`)
     await this.wait(ESPERA_RENDER_MS)
 
     // ── PASO 3: Seleccionar la fecha en el dropdown ─────────────────────────
     await this._seleccionarFecha(fecha)
 
     // ── PASO 4: Esperar actualización de la tabla ────────────────────────────
-    this.logger.info(`Esperando actualización de datos (${ESPERA_ACTUALIZACION_MS}ms)...`)
+    this.logger.debug(`Esperando actualización de datos (${ESPERA_ACTUALIZACION_MS}ms)...`)
     await this.wait(ESPERA_ACTUALIZACION_MS)
 
     // ── PASO 5: Extraer los datos de la tabla ────────────────────────────────
     const datos = await this._extraerTabla(fecha)
-    this.logger.info(`Extracción completada: ${datos.length} índices para ${fecha}`)
+    this.logger.info(`Índices: ${datos.length} registros — ${fecha}`)
 
     return datos
   }
@@ -156,7 +154,7 @@ export class BvcIndicesScraper extends BaseScraper {
    * @param {string} fecha - 'YYYY/MM/DD'
    */
   async _seleccionarFecha(fecha) {
-    this.logger.info(`Configurando fecha: ${fecha}`)
+    this.logger.debug(`Configurando fecha: ${fecha}`)
 
     // Parsear la fecha en sus componentes
     const [anio, mes, dia] = fecha.split('/')
@@ -167,7 +165,7 @@ export class BvcIndicesScraper extends BaseScraper {
     const tieneDayInput = await this.exists('input[name="day"]')
 
     if (tieneYearInput && tieneMonthInput && tieneDayInput) {
-      this.logger.info('react-date-picker detectado. Llenando año, mes y día...')
+      this.logger.debug('react-date-picker: llenando año, mes y día...')
 
       // Usar page.fill() que dispara eventos input/change correctamente para React
       await this.page.fill('input[name="year"]', anio)
@@ -181,16 +179,15 @@ export class BvcIndicesScraper extends BaseScraper {
       await this.page.click('body', { position: { x: 10, y: 10 } })
       await this.wait(500)
 
-      this.logger.info(`Fecha ${fecha} ingresada en react-date-picker`)
+      this.logger.debug(`Fecha ${fecha} ingresada`)
       return
     }
 
     // ─ Intento 2: <select> nativo ────────────────────────────────────────────
     for (const selector of SELECTORES_FECHA) {
       if (await this.exists(selector)) {
-        this.logger.info(`Dropdown <select> encontrado: "${selector}"`)
+        this.logger.debug(`Dropdown <select> encontrado: "${selector}"`)
         const opciones = await this.getSelectOptions(selector)
-        this.logger.info(`Opciones: ${JSON.stringify(opciones)}`)
 
         const fechaNorm = fecha.replace(/[\s/]/g, '')
         const opcion = opciones.find((o) =>
@@ -200,7 +197,7 @@ export class BvcIndicesScraper extends BaseScraper {
 
         if (opcion) {
           await this.selectOption(selector, opcion.value)
-          this.logger.info(`Fecha seleccionada: "${opcion.nombre}"`)
+          this.logger.debug(`Fecha seleccionada: "${opcion.nombre}"`)
           return
         }
       }

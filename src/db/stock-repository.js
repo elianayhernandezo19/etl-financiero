@@ -11,8 +11,9 @@
  *   - existeFecha():       O(1) — query con LIMIT 1
  *   - contarRegistros():   O(1) — COUNT agregado
  */
+import { appendFileSync, mkdirSync, existsSync } from 'fs'
 import { pool } from './connection.js'
-import { logger } from '../utils/logger.js'
+import { logger, tsISO } from '../utils/logger.js'
 
 const INSERT_QUERY = `
   INSERT INTO stock_data (symbol, date, source, open, close, high, low, volume)
@@ -20,17 +21,50 @@ const INSERT_QUERY = `
   ON CONFLICT (symbol, date, source) DO NOTHING
 `
 
+/** Ruta del archivo donde se guardan los registros que fallaron al insertar */
+const FAILED_LOG = 'logs/failed-inserts.ndjson'
+
+/**
+ * Escribe un registro fallido en el log NDJSON para poder reintentarlo después
+ * sin tener que volver a hacer scraping.
+ * Formato: una línea JSON por registro fallido.
+ */
+function escribirFallido(registro, source, errorMsg) {
+  try {
+    if (!existsSync('logs')) mkdirSync('logs', { recursive: true })
+    const linea = JSON.stringify({
+      ts:     tsISO(),
+      source,
+      symbol: registro.symbol,
+      date:   registro.date,
+      open:   registro.open,
+      close:  registro.close,
+      high:   registro.high,
+      low:    registro.low,
+      volume: registro.volume,
+      error:  errorMsg,
+    })
+    appendFileSync(FAILED_LOG, linea + '\n', 'utf8')
+  } catch {
+    // No interrumpir el pipeline si el log de fallos falla
+  }
+}
+
 export class StockRepository {
 
   /**
    * Inserta un lote de registros en stock_data.
+   * Los registros que fallan se guardan en logs/failed-inserts.ndjson
+   * para poder reintentarlos con scripts/replay-failed-inserts.js.
+   *
    * @param {Array<{symbol, date, open, close, high, low, volume}>} registros
-   * @param {string} source — fuente de extracción: 'bvc-local' | 'bvc-global' | 'yahoo-finance' | 'bvc-indices'
-   * @returns {Promise<{insertados: number, omitidos: number}>}
+   * @param {string} source — fuente de extracción
+   * @returns {Promise<{insertados: number, omitidos: number, fallidos: number}>}
    */
   async insertarRegistros(registros, source) {
     let insertados = 0
-    let omitidos = 0
+    let omitidos   = 0
+    let fallidos   = 0
 
     for (const r of registros) {
       try {
@@ -50,13 +84,21 @@ export class StockRepository {
           omitidos++
         }
       } catch (err) {
-        logger.error(`Error insertando ${r.symbol} ${r.date} [${source}]: ${err.message}`)
-        omitidos++
+        fallidos++
+        escribirFallido(r, source, err.message)
+        logger.error(`INSERT fallido ${r.symbol} ${r.date} [${source}]: ${err.message}`)
       }
     }
 
-    logger.info(`[Repository] ${source}: ${insertados} insertados, ${omitidos} omitidos (de ${registros.length} total)`)
-    return { insertados, omitidos }
+    // Solo logear si hay algo que contar (evita spam de "0 insertados, 0 omitidos")
+    if (registros.length > 0) {
+      const partes = [`+${insertados} insertados`]
+      if (omitidos  > 0) partes.push(`${omitidos} duplicados`)
+      if (fallidos  > 0) partes.push(`${fallidos} FALLIDOS → logs/failed-inserts.ndjson`)
+      logger.ok(`[${source}] ${partes.join(' | ')} (${registros.length} total)`)
+    }
+
+    return { insertados, omitidos, fallidos }
   }
 
   /**
