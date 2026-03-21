@@ -18,4 +18,8 @@ export const env = {
 
   // URL objetivo de scraping
   TARGET_URL: process.env.TARGET_URL || 'https://finance.yahoo.com/quote/BVC/',
+
+  // Modo headless: false = abre el navegador (desarrollo), true = silencioso (producción)
+  // En .env coloca HEADLESS=false para ver el navegador mientras desarrollas
+  HEADLESS: process.env.HEADLESS !== 'false',
 }
