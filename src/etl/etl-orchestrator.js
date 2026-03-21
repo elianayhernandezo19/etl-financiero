@@ -323,6 +323,155 @@ export class EtlOrchestrator {
     return this.ejecutarFecha(fechaAnterior, { modo: 'diario', incluirFinanciero: true })
   }
 
+  /**
+   * Backfill histórico con N workers en paralelo.
+   *
+   * Estrategia:
+   *  1. Yahoo Finance: un solo bloque (rápido, sin navegador).
+   *  2. BVC: divide los ~1250 días CO en N lotes y los procesa
+   *     concurrentemente. Cada worker crea sus propios scrapers Playwright
+   *     (instancias independientes). PostgreSQL maneja inserciones
+   *     concurrentes con ON CONFLICT DO NOTHING.
+   *
+   * Complejidad: O((D/N) × n) donde D=días, N=workers, n=registros/día.
+   *
+   * @param {number}   concurrencia        — número de workers (default 3)
+   * @param {Function} extractionFactory   — () => ExtractionService (crea instancias frescas)
+   */
+  async ejecutarBackfillParalelo(concurrencia = 3, extractionFactory) {
+    const inicio = Date.now()
+    const desde = '2021-01-01'
+    const hoy = new Date()
+    hoy.setDate(hoy.getDate() - 1)
+    const hasta = this._formatISO(hoy)
+
+    logger.info(`════════ ETL Backfill PARALELO (${concurrencia} workers): ${desde} → ${hasta} ════════`)
+
+    const fuentesAcumuladas = {}
+    const erroresAcumulados = []
+
+    // ── Paso 1: Yahoo Finance en bloque ────────────────────────────
+    logger.info('[ETL] Paso 1/2: Yahoo Finance (rango completo)...')
+    try {
+      const etfs = await this.extraction.extraerEtfsPorRango(desde, hasta)
+      erroresAcumulados.push(...etfs.errores)
+      await this._acumularFuente(fuentesAcumuladas, etfs.source, etfs.registros)
+    } catch (err) {
+      logger.error(`[ETL] Error Yahoo backfill: ${err.message}`)
+      erroresAcumulados.push({ source: 'yahoo-finance', mensaje: err.message })
+    }
+
+    // ── Paso 2: BVC en batches paralelos ───────────────────────────
+    const diasCO = this.calendar.generarDiasBursatiles(desde, hasta, MERCADO.COLOMBIA)
+    const batches = this._dividirEnBatches(diasCO, concurrencia)
+
+    logger.info(`[ETL] Paso 2/2: BVC ${diasCO.length} días → ${batches.length} workers paralelos`)
+    logger.info(`[ETL] ~${Math.round(diasCO.length / concurrencia)} días por worker`)
+
+    const resultadosBatches = await Promise.all(
+      batches.map((batch, i) => {
+        const extraction = extractionFactory()
+        return this._procesarBatchBVC(batch, i + 1, batches.length, extraction)
+      })
+    )
+
+    // Consolidar resultados de todos los workers
+    for (const { fuentes, errores } of resultadosBatches) {
+      erroresAcumulados.push(...errores)
+      for (const [source, datos] of Object.entries(fuentes)) {
+        if (!fuentesAcumuladas[source]) {
+          fuentesAcumuladas[source] = { source, extraidos: 0, insertados: 0, omitidos: 0 }
+        }
+        fuentesAcumuladas[source].extraidos  += datos.extraidos
+        fuentesAcumuladas[source].insertados += datos.insertados
+        fuentesAcumuladas[source].omitidos   += datos.omitidos
+      }
+    }
+
+    const resumen = {
+      modo: 'backfill',
+      fecha: `${desde} → ${hasta}`,
+      duracionMs: Date.now() - inicio,
+      fuentes: Object.values(fuentesAcumuladas),
+      errores: erroresAcumulados,
+    }
+
+    await this.email.enviarResumenETL(resumen)
+    this._logResumen(resumen)
+    return resumen
+  }
+
+  /**
+   * Procesa un lote de días BVC secuencialmente con sus propios scrapers.
+   * Se ejecuta en paralelo con otros workers.
+   *
+   * @param {string[]} dias          — fechas ISO del lote
+   * @param {number}   workerId      — número de worker (para logging)
+   * @param {number}   totalWorkers
+   * @param {import('../services/extraction.service.js').ExtractionService} extraction
+   */
+  async _procesarBatchBVC(dias, workerId, totalWorkers, extraction) {
+    const tag = `[Worker ${workerId}/${totalWorkers}]`
+    logger.info(`${tag} Iniciando: ${dias.length} días (${dias[0]} → ${dias[dias.length - 1]})`)
+
+    const fuentes = {}
+    const errores = []
+
+    for (let i = 0; i < dias.length; i++) {
+      const fechaISO = dias[i]
+      const fechaBVC = fechaISO.replace(/-/g, '/')
+
+      if ((i + 1) % 25 === 0 || i === 0) {
+        const pct = Math.round((i + 1) / dias.length * 100)
+        logger.info(`${tag} Progreso: ${i + 1}/${dias.length} (${pct}%) — ${fechaISO}`)
+      }
+
+      try {
+        const bvc = await extraction.extraerBvcPorFecha(fechaBVC)
+        errores.push(...bvc.errores)
+
+        for (const { registros, source } of [bvc.local, bvc.global]) {
+          if (registros.length > 0) {
+            const res = await this.repository.insertarRegistros(registros, source)
+            if (!fuentes[source]) fuentes[source] = { source, extraidos: 0, insertados: 0, omitidos: 0 }
+            fuentes[source].extraidos  += registros.length
+            fuentes[source].insertados += res.insertados
+            fuentes[source].omitidos   += res.omitidos
+          }
+        }
+
+        const indices = await extraction.extraerIndicesPorFecha(fechaBVC)
+        errores.push(...indices.errores)
+        if (indices.registros.length > 0) {
+          const res = await this.repository.insertarRegistros(indices.registros, indices.source)
+          if (!fuentes[indices.source]) fuentes[indices.source] = { source: indices.source, extraidos: 0, insertados: 0, omitidos: 0 }
+          fuentes[indices.source].extraidos  += indices.registros.length
+          fuentes[indices.source].insertados += res.insertados
+          fuentes[indices.source].omitidos   += res.omitidos
+        }
+      } catch (err) {
+        logger.error(`${tag} Error BVC ${fechaISO}: ${err.message}`)
+        errores.push({ source: 'bvc', mensaje: `[W${workerId}] ${fechaISO}: ${err.message}` })
+      }
+    }
+
+    logger.info(`${tag} ✅ Completado — ${dias.length} días procesados`)
+    return { fuentes, errores }
+  }
+
+  /**
+   * Divide un array en N chunks lo más iguales posible.
+   * Complejidad: O(n).
+   */
+  _dividirEnBatches(array, n) {
+    const tamano = Math.ceil(array.length / n)
+    const batches = []
+    for (let i = 0; i < array.length; i += tamano) {
+      batches.push(array.slice(i, i + tamano))
+    }
+    return batches
+  }
+
 
   /**
    * Acumula resultados por fuente e inserta en BD.
