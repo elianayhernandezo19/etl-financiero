@@ -59,7 +59,7 @@ const query = `
 | close       | NUMERIC(12,4)   | number       |                                    |
 | high        | NUMERIC(12,4)   | number       |                                    |
 | low         | NUMERIC(12,4)   | number       |                                    |
-| volume      | BIGINT          | number (int) |                                    |
+| volume      | NUMERIC(20,2)   | number       | Volumen monetario COP con decimales |
 | inserted_at | TIMESTAMPTZ     | Date         | `DEFAULT NOW()` — auditoría         |
 
 ## Consultas Útiles del Proyecto

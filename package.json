@@ -10,6 +10,8 @@
   "scripts": {
     "start": "node app.js",
     "db:init": "node src/db/schema.js",
+    "db:migrate-volume": "node scripts/migrate-volume-numeric.js",
+    "db:replay-failed": "node scripts/replay-failed-inserts.js",
     "test:bvc": "node scripts/test-bvc.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
