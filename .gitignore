@@ -21,6 +21,11 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
+# ─── Backups de base de datos ──────────────────────────────────────────────────
+# Los dumps pueden pesar varios MB/GB — no van al repo
+data/*.dump
+data/*.sql
+
 # ─── Cobertura y tests ────────────────────────────────────────────────────────
 coverage/
 .nyc_output/
