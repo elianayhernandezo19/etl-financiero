@@ -51,6 +51,14 @@ La documentación está organizada como un libro con tres capítulos. Cada capí
 
 ---
 
+## Entrega Académica
+
+| Documento | Descripción |
+|---|---|
+| [informe-final.md](./informe-final.md) | Informe de entrega para la Universidad del Quindío — se actualiza progresivamente |
+
+---
+
 ## ¿Qué hace este proyecto en una sola oración?
 
 > **Descarga automáticamente precios históricos de acciones colombianas y ETFs globales, los limpia y los guarda en una base de datos para poder analizarlos matemáticamente.**

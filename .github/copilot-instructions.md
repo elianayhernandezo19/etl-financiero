@@ -179,3 +179,20 @@ npm run db:init     # Crea la tabla en PostgreSQL
 - Toda extracción debe ser manual/explícita mediante Playwright o `fetch` nativo
 - El proyecto no tiene fines comerciales ni de lucro
 - Siempre justificar la **complejidad algorítmica** ($O(n)$, $O(n \log n)$, etc.) de los algoritmos implementados
+
+## Informe Final — Reglas de edición
+
+El archivo `docs/informe-final.md` es el **documento de entrega académica** del proyecto.
+
+**REGLA CRÍTICA:** Solo modificar `docs/informe-final.md` cuando el usuario lo solicite
+explícitamente con frases como "actualiza el informe", "agrega al informe" o "modifica
+el informe". **Nunca** editarlo como efecto secundario de otros cambios de código.
+
+El informe incluye:
+- Portada con autores (Andres Felipe Villarraga Arango + 2 compañeros)
+- Descripción del portafolio (22 activos: 12 BVC + 6 ETFs + 4 índices)
+- Fuentes de datos con decisiones técnicas justificadas
+- Diagramas Mermaid: flujo ETL, clases, secuencia BVC, pipeline de limpieza
+- Resultados verificados con datos reales
+- Justificación de complejidad algorítmica $O(n)$
+- Estado de avance del proyecto
