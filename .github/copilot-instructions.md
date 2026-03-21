@@ -87,7 +87,7 @@ etl-financiero/
 
 ## Reglas de Scraping Ético
 
-- Siempre incluir `await this.wait(2500)` entre acciones (mínimo 2000 ms)
+- Siempre incluir `await this.wait(2500)` entre acciones (mínimo 500 ms)
 - `headless: true` salvo que se depure visualmente
 - Solo acceder a URLs públicas sin autenticación
 - No simular clics masivos ni saltarse captchas

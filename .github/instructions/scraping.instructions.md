@@ -41,7 +41,7 @@ export class MiScraper extends BaseScraper {
 |---|---|
 | `this.goto(url)` | Navega con retry automático |
 | `this.waitForSelector(sel)` | Espera el selector con retry |
-| `this.wait(ms)` | Espera cortés (mínimo 2000 ms) |
+| `this.wait(ms)` | Espera cortés (mínimo 500 ms) |
 | `this.evaluate(fn, ...args)` | Ejecuta función en el contexto del browser |
 | `this.getText(sel)` | Extrae textContent |
 | `this.getAttribute(sel, attr)` | Extrae un atributo HTML |
