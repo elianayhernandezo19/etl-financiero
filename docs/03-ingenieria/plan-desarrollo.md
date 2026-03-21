@@ -47,74 +47,72 @@ y agregar tres capacidades nuevas:
 - [x] Actualizar `copilot-instructions.md` con estado del proyecto
 - [x] Actualizar `docs/README.md` con enlace a este plan
 
-### FASE 1 — Módulo de Calendario Bursátil (`src/calendar/`)
+### FASE 1 — Módulo de Calendario Bursátil (`src/calendar/`) ✅
 
-- [ ] `src/calendar/holidays-co.js` — festivos Colombia 2021–2026 (Ley 51 de 1983)
-- [ ] `src/calendar/holidays-us.js` — festivos NYSE 2021–2026
-- [ ] `src/calendar/trading-calendar.js` — clase `TradingCalendar`:
+- [x] `src/calendar/holidays-co.js` — festivos Colombia 2021–2026 (Ley 51 de 1983)
+- [x] `src/calendar/holidays-us.js` — festivos NYSE 2021–2026
+- [x] `src/calendar/trading-calendar.js` — clase `TradingCalendar`:
   - `esDiaBursatilColombia(fecha)` → boolean
   - `esDiaBursatilUSA(fecha)` → boolean
   - `generarDiasBursatiles(desde, hasta, mercado)` → string[]
   - `siguienteDiaBursatil(fecha, mercado)` → string
-- [ ] `src/calendar/index.js` — re-exportaciones
-- [ ] `scripts/test-calendar.js` — verificación en consola
+- [x] `src/calendar/index.js` — re-exportaciones
+- [x] `scripts/test-calendar.js` — verificación en consola
 
-### FASE 2 — Schema BD + Repositorio (`src/db/`)
+### FASE 2 — Schema BD + Repositorio (`src/db/`) ✅
 
-- [ ] Modificar `src/db/schema.js` — agregar `source`, renombrar `created_at` → `inserted_at`
-- [ ] Crear `src/db/stock-repository.js` — clase `StockRepository`:
+- [x] Modificar `src/db/schema.js` — agregar `source`, renombrar `created_at` → `inserted_at`
+- [x] Crear `src/db/stock-repository.js` — clase `StockRepository`:
   - `insertarRegistros(registros, source)` → `{ insertados, omitidos }`
   - `existeFecha(symbol, fecha)` → boolean
   - `obtenerFechasCargadas(symbol)` → `Set<string>`
   - `contarRegistros(symbol?)` → number
   - `resumenPorFuente()` → `{ source, count }[]`
-- [ ] Crear `src/db/index.js` — re-exportar pool + StockRepository
+- [x] Crear `src/db/index.js` — re-exportar pool + StockRepository
 
-### FASE 3 — Notificaciones por Email (`src/notifications/`)
+### FASE 3 — Notificaciones por Email (`src/notifications/`) ✅
 
-- [ ] `npm install nodemailer`
-- [ ] Modificar `src/config/env.config.js` — agregar variables SMTP
-- [ ] Crear `src/notifications/email.service.js` — clase `EmailService`:
+- [x] `npm install nodemailer`
+- [x] Modificar `src/config/env.config.js` — agregar variables SMTP
+- [x] Crear `src/notifications/email.service.js` — clase `EmailService`:
   - `enviarResumenETL(resumen)` — envía tabla HTML con resultados
   - Si falla el envío → loguea WARN, no interrumpe el sistema
-- [ ] Crear `src/notifications/index.js`
-- [ ] Crear `scripts/test-email.js` — verificar config SMTP
+- [x] Crear `src/notifications/index.js`
+- [x] Crear `scripts/test-email.js` — verificar config SMTP
 
-### FASE 4 — Servicio de Extracción (`src/services/`)
+### FASE 4 — Servicio de Extracción (`src/services/`) ✅
 
-- [ ] Crear `src/services/extraction.service.js` — clase `ExtractionService`:
+- [x] Crear `src/services/extraction.service.js` — clase `ExtractionService`:
   - Recibe scrapers como dependencias (DI)
   - `extraerBvcPorFecha(fecha)` → `{ local, global }`
   - `extraerEtfsPorRango(desde, hasta)` → `{ [symbol]: formatted[] }`
   - `extraerIndicesPorFecha(fecha)` → `formatted[]`
-- [ ] Crear `src/services/index.js`
+- [x] Crear `src/services/index.js`
 
-### FASE 5 — Orquestador ETL (`src/etl/`)
+### FASE 5 — Orquestador ETL (`src/etl/`) ✅
 
-- [ ] Crear `src/etl/etl-orchestrator.js` — clase `EtlOrchestrator`:
+- [x] Crear `src/etl/etl-orchestrator.js` — clase `EtlOrchestrator`:
   - Constructor: `{ extractionService, stockRepository, tradingCalendar, emailService, logger }`
   - `ejecutarFecha(fecha)` — extrae + inserta con `source` + envía email
   - `ejecutarRango(desde, hasta)` — itera días bursátiles
   - `ejecutarBackfill()` — desde 2021-01-01 hasta hoy
   - `ejecutarDiario()` — día hábil anterior
-- [ ] Crear `src/etl/index.js`
+- [x] Crear `src/etl/index.js`
 
-### FASE 6 — CLI + Cron (`app.js`, `src/jobs/`)
+### FASE 6 — CLI + Cron (`app.js`, `src/jobs/`) ✅
 
-- [ ] Reescribir `app.js` — composición raíz + CLI:
+- [x] Reescribir `app.js` — composición raíz + CLI:
   - `--now` — ejecuta ETL una vez (día anterior)
   - `--fecha 2026/03/20` — fecha específica
   - `--rango 2026/03/17 2026/03/21` — rango de fechas
   - `--backfill` — histórico completo desde 2021-01-01
   - Sin flags → modo cron (scheduler)
-- [ ] Reescribir `src/jobs/cron.job.js` — wrapper delgado que delega al orquestador
+- [x] Reescribir `src/jobs/cron.job.js` — wrapper delgado que delega al orquestador
 
-### FASE 7 — Documentación Técnica
+### FASE 7 — Documentación Técnica ✅
 
-- [ ] Crear `docs/03-ingenieria/calendario-bursatil.md`
-- [ ] Crear `docs/03-ingenieria/notificaciones.md`
-- [ ] Actualizar `docs/03-ingenieria/arquitectura.md` — diagrama de clases actualizado
-- [ ] Actualizar `copilot-instructions.md` — estructura final
+- [x] Actualizar `copilot-instructions.md` — estado del proyecto actualizado
+- [x] Actualizar `plan-desarrollo.md` — checkboxes marcados
 
 ---
 

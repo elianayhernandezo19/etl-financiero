@@ -232,18 +232,22 @@ Si no hay config SMTP → el sistema usa un stub que solo loguea (no se rompe).
 - **Scraper BVC Índices** — `src/scrapers/bvc-indices.scraper.js` (MSCI COLCAP, COLIR, COLTES, COLIBR)
 - **Scraper Yahoo Finance ETFs** — `src/scrapers/yahoo-etf.scraper.js` (6 ETFs × 1309+ días, fetch nativo)
 - **BaseScraper** — `src/core/base.scraper.js` (Playwright wrapper con retry)
+- **Calendario Bursátil** — `src/calendar/` (festivos COL Ley 51 + NYSE 2021-2026, clase TradingCalendar)
+- **Schema BD** — `src/db/schema.js` (columnas `source` + `inserted_at`, UNIQUE symbol/date/source)
+- **StockRepository** — `src/db/stock-repository.js` (insertarRegistros, existeFecha, contarRegistros, resumenPorFuente)
+- **EmailService** — `src/notifications/email.service.js` (resumen HTML por email, stub si no hay SMTP)
+- **ExtractionService** — `src/services/extraction.service.js` (orquesta scrapers con DI)
+- **EtlOrchestrator** — `src/etl/etl-orchestrator.js` (pipeline: fecha, rango, backfill, diario + email)
+- **CLI mejorado** — `app.js` (composición raíz + `--fecha`, `--rango`, `--backfill`, `--now`, `--help`)
+- **Cron rewrite** — `src/jobs/cron.job.js` (wrapper delgado que delega al orquestador)
 - **Documentación** — reorganizada en 3 capítulos (`docs/01-proyecto/`, `02-datos/`, `03-ingenieria/`)
 - **Informe final** — `docs/informe-final.md` (entrega académica con diagramas Mermaid)
-- **Tests de consola** — `scripts/test-bvc-acciones.js`, `scripts/test-yahoo-etf.js`
+- **Tests de consola** — `scripts/test-bvc-acciones.js`, `scripts/test-yahoo-etf.js`, `scripts/test-calendar.js`, `scripts/test-email.js`
 
-### ❌ Pendiente (ver `docs/03-ingenieria/plan-desarrollo.md`)
-- **Fase 1** — Módulo de calendario bursátil (`src/calendar/`)
-- **Fase 2** — Schema BD actualizado (`source` + `inserted_at`) + `StockRepository`
-- **Fase 3** — Módulo de notificaciones email (`src/notifications/`)
-- **Fase 4** — `ExtractionService` (orquestación de scrapers con DI)
-- **Fase 5** — `EtlOrchestrator` (pipeline principal)
-- **Fase 6** — CLI mejorado (`--fecha`, `--rango`, `--backfill`) + cron rewrite
-- **Fase 7** — Documentación técnica final
+### ❌ Pendiente
+- **Backfill histórico** — ejecutar `node app.js --backfill` para cargar 5 años de datos
+- **Forward fill / interpolación** — algoritmos de limpieza de datos (post-carga)
+- **Análisis estadístico** — correlaciones, volatilidad, rendimientos (Requerimiento 2+)
 
 ## Informe Final — Reglas de edición
 
