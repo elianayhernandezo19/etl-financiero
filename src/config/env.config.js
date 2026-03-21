@@ -20,8 +20,13 @@ export const env = {
   TARGET_URL: process.env.TARGET_URL || 'https://finance.yahoo.com/quote/BVC/',
 
   // Modo headless: false = abre el navegador (desarrollo), true = silencioso (producción)
-  // En .env coloca HEADLESS=false para ver el navegador mientras desarrollas
-  HEADLESS: process.env.HEADLESS !== 'false',
+  // En .env coloca HEADLESS=false para ver el navegador mientras desarrollas.
+  // En Docker siempre es true (sin interfaz gráfica).
+  HEADLESS: process.env.DOCKER === 'true' ? true : process.env.HEADLESS !== 'false',
+
+  // DOCKER=true → el sistema corre dentro de un contenedor
+  // Playwright usará --no-sandbox automáticamente (ya configurado en BaseScraper)
+  DOCKER: process.env.DOCKER === 'true',
 
   // Notificaciones Email (Gmail SMTP)
   MAIL_HOST:   process.env.MAIL_HOST   || 'smtp.gmail.com',

@@ -53,9 +53,37 @@ services:
     volumes:
       - etl_financiero_pgadmin_data:/var/lib/pgadmin
 
+  # ── Aplicación ETL ────────────────────────────────────────────────────────
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: etl-financiero:latest
+    container_name: etl_financiero_app
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      # Sobreescribir host para que apunte al contenedor de postgres (no localhost)
+      DB_HOST: postgres
+      HEADLESS: 'true'
+      DOCKER: 'true'
+      NODE_ENV: production
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - etl_financiero
+    volumes:
+      # Persistir logs de fallos entre reinicios del contenedor
+      - etl_financiero_logs:/app/logs
+    # Chromium necesita /dev/shm ampliado para no crashear en contenedores
+    shm_size: '256mb'
+
 volumes:
   etl_financiero_pgdata:
   etl_financiero_pgadmin_data:
+  etl_financiero_logs:
 
 networks:
   etl_financiero:
