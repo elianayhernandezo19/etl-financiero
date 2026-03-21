@@ -38,10 +38,10 @@ const SELECTORES_TABLA = [
 ]
 
 /** Tiempo de espera para que la SPA renderice el contenido (ms) */
-const ESPERA_RENDER_MS = 6000
+const ESPERA_RENDER_MS = 3000
 
 /** Tiempo de espera después de cambiar la fecha (ms) */
-const ESPERA_ACTUALIZACION_MS = 4000
+const ESPERA_ACTUALIZACION_MS = 2000
 
 /**
  * Acciones colombianas del portafolio.
@@ -98,7 +98,7 @@ export class BvcAccionesScraper extends BaseScraper {
   async _extraerLocal(fecha) {
     // PASO 1: Navegar
     this.logger.info(`Navegando a BVC Mercado Local → ${BVC_LOCAL_URL}`)
-    await this.goto(BVC_LOCAL_URL, { waitUntil: 'networkidle' })
+    await this.goto(BVC_LOCAL_URL, { waitUntil: 'domcontentloaded' })
 
     // PASO 2: Esperar renderizado
     this.logger.info(`Esperando renderizado SPA (${ESPERA_RENDER_MS}ms)...`)
@@ -146,7 +146,7 @@ export class BvcAccionesScraper extends BaseScraper {
    */
   async _extraerGlobal(fecha) {
     this.logger.info(`Navegando a BVC Mercado Global → ${BVC_GLOBAL_URL}`)
-    await this.goto(BVC_GLOBAL_URL, { waitUntil: 'networkidle' })
+    await this.goto(BVC_GLOBAL_URL, { waitUntil: 'domcontentloaded' })
 
     this.logger.info(`Esperando renderizado SPA (${ESPERA_RENDER_MS}ms)...`)
     await this.wait(ESPERA_RENDER_MS)
@@ -263,7 +263,7 @@ export class BvcAccionesScraper extends BaseScraper {
 
       // Clic fuera para confirmar la fecha
       await this.page.click('body', { position: { x: 10, y: 10 } })
-      await this.wait(2000)
+      await this.wait(500)
       this.logger.info(`Fecha ${fecha} ingresada correctamente`)
       return
     }

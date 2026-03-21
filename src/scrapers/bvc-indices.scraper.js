@@ -63,10 +63,10 @@ const SELECTORES_TABLA = [
 ]
 
 /** Tiempo de espera inicial para que Angular renderice el contenido (ms) */
-const ESPERA_RENDER_MS = 5000
+const ESPERA_RENDER_MS = 3000
 
 /** Tiempo de espera después de cambiar la fecha para que la tabla se actualice (ms) */
-const ESPERA_ACTUALIZACION_MS = 3000
+const ESPERA_ACTUALIZACION_MS = 2000
 
 // ── Scraper ───────────────────────────────────────────────────────────────────
 
@@ -119,7 +119,7 @@ export class BvcIndicesScraper extends BaseScraper {
     this.logger.info(`Navegando a BVC Índices Accionarios → ${BVC_URL}`)
 
     // networkidle espera a que no haya peticiones HTTP activas (ideal para SPAs)
-    await this.goto(BVC_URL, { waitUntil: 'networkidle' })
+    await this.goto(BVC_URL, { waitUntil: 'domcontentloaded' })
 
     // ── PASO 2: Esperar que Angular renderice el contenido ───────────────────
     // Angular descarga módulos y hace peticiones a su API interna antes de
@@ -179,7 +179,7 @@ export class BvcIndicesScraper extends BaseScraper {
 
       // Clic fuera del date-picker para cerrar y confirmar la fecha
       await this.page.click('body', { position: { x: 10, y: 10 } })
-      await this.wait(2000)
+      await this.wait(500)
 
       this.logger.info(`Fecha ${fecha} ingresada en react-date-picker`)
       return
