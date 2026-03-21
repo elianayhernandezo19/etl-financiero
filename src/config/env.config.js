@@ -22,4 +22,13 @@ export const env = {
   // Modo headless: false = abre el navegador (desarrollo), true = silencioso (producción)
   // En .env coloca HEADLESS=false para ver el navegador mientras desarrollas
   HEADLESS: process.env.HEADLESS !== 'false',
+
+  // Notificaciones Email (Gmail SMTP)
+  MAIL_HOST:   process.env.MAIL_HOST   || 'smtp.gmail.com',
+  MAIL_PORT:   parseInt(process.env.MAIL_PORT || '587', 10),
+  MAIL_SECURE: process.env.MAIL_SECURE === 'true',
+  MAIL_USER:   process.env.MAIL_USER   || '',
+  MAIL_PASS:   process.env.MAIL_PASS   || '',
+  MAIL_FROM:   process.env.MAIL_FROM   || '',
+  MAIL_TO:     process.env.MAIL_TO     || '',
 }
