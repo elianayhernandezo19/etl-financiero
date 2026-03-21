@@ -10,6 +10,7 @@ env:
 jobs:
   build_and_load:
     runs-on: ubuntu-latest
+    environment: AFVA VPS
 
     steps:
       # ── 1. Checkout del código ────────────────────────────────────────────
