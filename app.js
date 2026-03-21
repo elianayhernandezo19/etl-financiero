@@ -11,6 +11,7 @@
  *   node app.js --fecha 2026/03/20         → Ejecuta ETL para una fecha
  *   node app.js --rango 2026/03/17 2026/03/21  → Ejecuta ETL para un rango
  *   node app.js --backfill                 → Backfill histórico desde 2021-01-01
+ *   node app.js --backfill-paralelo 5      → Backfill con 5 workers en paralelo
  */
 import { env } from './src/config/env.config.js'
 import { logger } from './src/utils/logger.js'
@@ -134,9 +135,27 @@ async function main() {
     }
 
     // ── --backfill ──
-    if (args.includes('--backfill')) {
-      logger.info('Modo backfill histórico (2021-01-01 → ayer)')
+    if (args.includes('--backfill') && !args.includes('--backfill-paralelo')) {
+      logger.info('Modo backfill histórico secuencial (2021-01-01 → ayer)')
       await orchestrator.ejecutarBackfill()
+      process.exit(0)
+    }
+
+    // ── --backfill-paralelo N ──
+    const idxParalelo = args.indexOf('--backfill-paralelo')
+    if (idxParalelo !== -1) {
+      const n = parseInt(args[idxParalelo + 1]) || 3
+      const workers = Math.min(Math.max(n, 1), 15) // entre 1 y 15
+      logger.info(`Modo backfill PARALELO (${workers} workers)`)
+
+      // Factory: crea un ExtractionService con scrapers independientes por worker
+      const crearExtraction = () => new ExtractionService({
+        bvcAccionesScraper: new BvcAccionesScraper({ headless: true }),
+        bvcIndicesScraper:  new BvcIndicesScraper({ headless: true }),
+        yahooEtfScraper:    new YahooEtfScraper(),
+      })
+
+      await orchestrator.ejecutarBackfillParalelo(workers, crearExtraction)
       process.exit(0)
     }
 
