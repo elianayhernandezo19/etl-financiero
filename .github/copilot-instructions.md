@@ -90,6 +90,7 @@ const { local, global } = await scraper.extraerPorFecha('2026/03/20')
 - **Scraping**: Playwright (`chromium`) — extracción manual y explícita, sin librerías financieras de alto nivel
 - **Base de datos**: PostgreSQL mediante la librería `pg` (Pool de conexiones)
 - **Automatización**: `node-cron` para tareas programadas
+- **Notificaciones**: `nodemailer` para envío de resumen ETL por email (Gmail SMTP)
 - **Config**: `dotenv` para variables de entorno desde `.env`
 
 ## Estilo de Código
@@ -118,7 +119,10 @@ etl-financiero/
 │   └── 03-ingenieria/        ← Diseño técnico del sistema
 │       └── arquitectura.md
 ├── scripts/                  ← Scripts de prueba y desarrollo
-│   └── test-bvc-acciones.js  ← Prueba local + MGC en consola
+│   ├── test-bvc-acciones.js  ← Prueba local + MGC en consola
+│   ├── test-yahoo-etf.js     ← Prueba Yahoo Finance ETFs
+│   ├── test-calendar.js      ← Prueba calendario bursátil
+│   └── test-email.js         ← Prueba envío de email
 └── src/
     ├── config/env.config.js  ← Variables leídas con dotenv
     ├── core/
@@ -127,11 +131,26 @@ etl-financiero/
     ├── db/
     │   ├── connection.js     ← Pool de PostgreSQL
     │   └── schema.js         ← Creación de tablas
+    ├── calendar/
+    │   ├── holidays-co.js    ← Festivos Colombia 2021-2026 (Ley 51 de 1983)
+    │   ├── holidays-us.js    ← Festivos NYSE 2021-2026
+    │   ├── trading-calendar.js ← Clase TradingCalendar
+    │   └── index.js
     ├── scrapers/
     │   ├── bvc-acciones.scraper.js  ← Mercado Local + MGC (extraerPorFecha)
     │   ├── bvc-indices.scraper.js   ← Índices accionarios BVC
-    │   └── scraper.js               ← FinancialScraper base
-    ├── jobs/cron.job.js      ← Pipeline ETL + cron
+    │   ├── yahoo-etf.scraper.js     ← ETFs globales (fetch nativo, sin Playwright)
+    │   └── scraper.js               ← FinancialScraper legacy (por eliminar)
+    ├── notifications/
+    │   ├── email.service.js  ← EmailService — resumen ETL por email
+    │   └── index.js
+    ├── services/
+    │   ├── extraction.service.js ← ExtractionService — orquesta scrapers
+    │   └── index.js
+    ├── etl/
+    │   ├── etl-orchestrator.js ← EtlOrchestrator — pipeline principal
+    │   └── index.js
+    ├── jobs/cron.job.js      ← Wrapper delgado para node-cron
     ├── errors/index.js       ← Errores personalizados del scraper
     └── utils/logger.js       ← Logging con timestamps
 ```
@@ -146,9 +165,15 @@ etl-financiero/
 
 ## Base de Datos
 
-- Tabla principal: `stock_data` con columnas `symbol, date, open, close, high, low, volume`
-- `UNIQUE (symbol, date)` — restricción de unicidad
-- Usar `ON CONFLICT (symbol, date) DO NOTHING` para evitar duplicados (pipeline idempotente)
+- Tabla principal: `stock_data` con columnas `symbol, date, source, open, close, high, low, volume, inserted_at`
+- `source VARCHAR(30) NOT NULL` — identifica la fuente de extracción:
+  - `'bvc-local'` — BVC Mercado Local (Contado)
+  - `'bvc-global'` — BVC Mercado Global Colombiano
+  - `'yahoo-finance'` — Yahoo Finance ETFs
+  - `'bvc-indices'` — BVC Índices Accionarios
+- `inserted_at TIMESTAMPTZ DEFAULT NOW()` — timestamp real de auditoría (cuándo se insertó el registro)
+- `UNIQUE (symbol, date, source)` — restricción de unicidad (permite mismo símbolo de diferentes fuentes)
+- Usar `ON CONFLICT (symbol, date, source) DO NOTHING` para evitar duplicados (pipeline idempotente)
 - Siempre usar el pool exportado desde `src/db/connection.js`, nunca crear clientes directos
 - Consultas siempre con placeholders `$1, $2` — nunca interpolación directa (prevenir SQL injection)
 
@@ -168,9 +193,12 @@ Complejidad de limpieza por símbolo: **O(n)** donde n = número de registros.
 ## Comandos
 
 ```bash
-npm start           # Arranca el cron
-node app.js --now   # Ejecuta el ETL una vez de inmediato
-npm run db:init     # Crea la tabla en PostgreSQL
+npm start                              # Arranca el cron (modo scheduler)
+node app.js --now                      # Ejecuta ETL del día anterior
+node app.js --fecha 2026/03/20         # Ejecuta ETL para una fecha específica
+node app.js --rango 2026/03/17 2026/03/21  # Ejecuta ETL para un rango
+node app.js --backfill                 # Backfill histórico desde 2021-01-01
+npm run db:init                        # Crea/recrea la tabla en PostgreSQL
 ```
 
 ## Restricciones Académicas
@@ -179,6 +207,43 @@ npm run db:init     # Crea la tabla en PostgreSQL
 - Toda extracción debe ser manual/explícita mediante Playwright o `fetch` nativo
 - El proyecto no tiene fines comerciales ni de lucro
 - Siempre justificar la **complejidad algorítmica** ($O(n)$, $O(n \log n)$, etc.) de los algoritmos implementados
+
+## Variables de Entorno — Notificaciones Email
+
+El módulo de notificaciones usa Gmail SMTP. Variables en `.env`:
+
+```
+MAIL_HOST=smtp.gmail.com
+MAIL_PORT=587
+MAIL_SECURE=false
+MAIL_USER=<correo>
+MAIL_PASS=<app-password>
+MAIL_FROM="ETL Financiero <noreply@dominio>"
+MAIL_TO=<correo-destino>
+```
+
+Si no hay config SMTP → el sistema usa un stub que solo loguea (no se rompe).
+
+## Estado del Proyecto
+
+### ✅ Completado
+- **Scraper BVC Mercado Local** — `src/scrapers/bvc-acciones.scraper.js` (31 acciones, OHLCV completo)
+- **Scraper BVC Mercado Global Colombiano** — integrado en `bvc-acciones.scraper.js` (22+ activos, close+volume)
+- **Scraper BVC Índices** — `src/scrapers/bvc-indices.scraper.js` (MSCI COLCAP, COLIR, COLTES, COLIBR)
+- **Scraper Yahoo Finance ETFs** — `src/scrapers/yahoo-etf.scraper.js` (6 ETFs × 1309+ días, fetch nativo)
+- **BaseScraper** — `src/core/base.scraper.js` (Playwright wrapper con retry)
+- **Documentación** — reorganizada en 3 capítulos (`docs/01-proyecto/`, `02-datos/`, `03-ingenieria/`)
+- **Informe final** — `docs/informe-final.md` (entrega académica con diagramas Mermaid)
+- **Tests de consola** — `scripts/test-bvc-acciones.js`, `scripts/test-yahoo-etf.js`
+
+### ❌ Pendiente (ver `docs/03-ingenieria/plan-desarrollo.md`)
+- **Fase 1** — Módulo de calendario bursátil (`src/calendar/`)
+- **Fase 2** — Schema BD actualizado (`source` + `inserted_at`) + `StockRepository`
+- **Fase 3** — Módulo de notificaciones email (`src/notifications/`)
+- **Fase 4** — `ExtractionService` (orquestación de scrapers con DI)
+- **Fase 5** — `EtlOrchestrator` (pipeline principal)
+- **Fase 6** — CLI mejorado (`--fecha`, `--rango`, `--backfill`) + cron rewrite
+- **Fase 7** — Documentación técnica final
 
 ## Informe Final — Reglas de edición
 

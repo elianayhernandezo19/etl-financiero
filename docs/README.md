@@ -48,6 +48,7 @@ La documentación está organizada como un libro con tres capítulos. Cada capí
 | Documento | Descripción |
 |---|---|
 | [arquitectura.md](./03-ingenieria/arquitectura.md) | Diagrama de clases y flujo completo del sistema ETL |
+| [plan-desarrollo.md](./03-ingenieria/plan-desarrollo.md) | Plan de desarrollo con 7 fases, decisiones técnicas y checklist |
 
 ---
 
