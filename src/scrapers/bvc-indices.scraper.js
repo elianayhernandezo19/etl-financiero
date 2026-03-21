@@ -151,29 +151,56 @@ export class BvcIndicesScraper extends BaseScraper {
   }
 
   /**
-   * Selecciona la fecha en el dropdown de la página.
+   * Selecciona la fecha en el componente react-date-picker de la página.
    *
-   * Estrategia en 2 pasos:
-   *  1. Busca un <select> nativo → más simple y confiable
-   *  2. Si no existe, intenta con el dropdown personalizado Angular
+   * BVC usa react-date-picker con inputs individuales:
+   *   input[name="year"]  — 4 dígitos
+   *   input[name="month"] — 1-2 dígitos
+   *   input[name="day"]   — 1-2 dígitos
+   *
+   * Estrategia:
+   *  1. Busca los inputs de react-date-picker y llena año, mes, día
+   *  2. Fallback: intenta con <select> nativo si no hay date-picker
    *
    * @param {string} fecha - 'YYYY/MM/DD'
    */
   async _seleccionarFecha(fecha) {
-    this.logger.info(`Buscando selector de fecha para: ${fecha}`)
+    this.logger.info(`Configurando fecha: ${fecha}`)
 
-    // ─ Intento 1: <select> nativo ────────────────────────────────────────────
+    // Parsear la fecha en sus componentes
+    const [anio, mes, dia] = fecha.split('/')
+
+    // ─ Intento 1: react-date-picker con inputs individuales ──────────────────
+    const tieneYearInput = await this.exists('input[name="year"]')
+    const tieneMonthInput = await this.exists('input[name="month"]')
+    const tieneDayInput = await this.exists('input[name="day"]')
+
+    if (tieneYearInput && tieneMonthInput && tieneDayInput) {
+      this.logger.info('react-date-picker detectado. Llenando año, mes y día...')
+
+      // Usar page.fill() que dispara eventos input/change correctamente para React
+      await this.page.fill('input[name="year"]', anio)
+      this.logger.debug(`Input year → "${anio}"`)
+      await this.page.fill('input[name="month"]', String(parseInt(mes)))
+      this.logger.debug(`Input month → "${String(parseInt(mes))}"`)
+      await this.page.fill('input[name="day"]', String(parseInt(dia)))
+      this.logger.debug(`Input day → "${String(parseInt(dia))}"`)
+
+      // Clic fuera del date-picker para cerrar y confirmar la fecha
+      await this.page.click('body', { position: { x: 10, y: 10 } })
+      await this.wait(2000)
+
+      this.logger.info(`Fecha ${fecha} ingresada en react-date-picker`)
+      return
+    }
+
+    // ─ Intento 2: <select> nativo ────────────────────────────────────────────
     for (const selector of SELECTORES_FECHA) {
       if (await this.exists(selector)) {
-        this.logger.info(`Dropdown encontrado con selector: "${selector}"`)
-
-        // Listar las opciones disponibles para saber los valores exactos
+        this.logger.info(`Dropdown <select> encontrado: "${selector}"`)
         const opciones = await this.getSelectOptions(selector)
-        this.logger.info(`Opciones en el dropdown: ${JSON.stringify(opciones)}`)
+        this.logger.info(`Opciones: ${JSON.stringify(opciones)}`)
 
-        // Buscar la opción cuyo texto o valor coincida con la fecha pedida.
-        // BVC puede mostrar "2026/03/20" con espacios internos ("2026 /03 /20")
-        // así que normalizamos quitando espacios antes de comparar.
         const fechaNorm = fecha.replace(/[\s/]/g, '')
         const opcion = opciones.find((o) =>
           o.nombre.replace(/[\s/]/g, '') === fechaNorm ||
@@ -181,88 +208,32 @@ export class BvcIndicesScraper extends BaseScraper {
         )
 
         if (opcion) {
-          this.logger.info(`Seleccionando opción: valor="${opcion.value}" · texto="${opcion.nombre}"`)
           await this.selectOption(selector, opcion.value)
+          this.logger.info(`Fecha seleccionada: "${opcion.nombre}"`)
           return
-        }
-
-        // Si no encontramos la opción exacta, intentamos seleccionar
-        // directamente con el string de la fecha (funciona si el value coincide)
-        this.logger.warn(`No se encontró "${fecha}" exacto en las opciones. Intentando selección directa...`)
-        try {
-          await this.selectOption(selector, fecha)
-          return
-        } catch {
-          this.logger.warn(`Selección directa falló. Continuando con siguiente estrategia...`)
         }
       }
     }
 
-    // ─ Intento 2: dropdown personalizado Angular ─────────────────────────────
-    // Si BVC usa un componente Angular custom (sin <select> nativo), hacemos
-    // clic en el elemento que muestra la fecha actual para abrir la lista,
-    // luego buscamos y clicamos la opción deseada.
-    this.logger.warn('No se encontró <select> nativo. Intentando dropdown personalizado...')
-    await this._seleccionarFechaCustom(fecha)
+    this.logger.warn(
+      `No se pudo seleccionar la fecha "${fecha}" automáticamente.\n` +
+      '  → La tabla mostrará la última fecha cargada por defecto.\n' +
+      '  → Corre con HEADLESS=false para inspeccionar el dropdown.'
+    )
   }
 
   /**
-   * Fallback para dropdowns Angular que no usan <select> nativo.
-   * Identifica el trigger por su texto visible y abre el panel de opciones.
+   * Limpia un input numérico y escribe el valor nuevo.
+   * Usa triple clic para seleccionar todo y luego teclea el valor.
    *
-   * @param {string} fecha - 'YYYY/MM/DD'
+   * @param {string} selector - Selector CSS del input
+   * @param {string} valor    - Valor a escribir
    */
-  async _seleccionarFechaCustom(fecha) {
-    try {
-      // Buscar el elemento que actualmente muestra una fecha (texto con /)
-      // y hacer clic para abrir el dropdown
-      this.logger.info('Buscando elemento que muestre la fecha actual para abrirlo...')
-
-      // Intentar clic en el texto visible de la fecha actual en la página
-      // Playwright permite selector por texto con :has-text o text=
-      const abierto = await this.page.evaluate(() => {
-        // Buscar cualquier elemento que sea un contenedor de fecha tipo dropdown
-        const candidatos = Array.from(document.querySelectorAll('[class*="date"], [class*="period"], [class*="filter"]'))
-        const trigger = candidatos.find((el) =>
-          el.textContent.match(/\d{4}\/\d{2}\/\d{2}/) ||
-          el.textContent.match(/\d{4} \/\d{2} \/\d{2}/)
-        )
-        if (trigger) {
-          trigger.click()
-          return trigger.className
-        }
-        return null
-      })
-
-      if (abierto) {
-        this.logger.info(`Dropdown abierto (clase: ${abierto}). Buscando opción "${fecha}"...`)
-        await this.wait(600)
-
-        // Buscar la opción por texto en el panel desplegado
-        const opcSelectors = [
-          `[role="option"]:has-text("${fecha}")`,
-          `[class*="option"]:has-text("${fecha}")`,
-          `li:has-text("${fecha}")`,
-          `span:has-text("${fecha}")`,
-        ]
-
-        for (const sel of opcSelectors) {
-          if (await this.exists(sel)) {
-            await this.click(sel)
-            this.logger.info(`Fecha "${fecha}" seleccionada con selector: "${sel}"`)
-            return
-          }
-        }
-      }
-
-      this.logger.warn(
-        `No se pudo seleccionar la fecha "${fecha}" automáticamente.\n` +
-        '  → La tabla mostrará la última fecha cargada por defecto.\n' +
-        '  → Abre DevTools (F12) con HEADLESS=false para inspeccionar el dropdown.'
-      )
-    } catch (error) {
-      this.logger.warn(`Error en selección personalizada: ${error.message}`)
-    }
+  async _llenarInputFecha(selector, valor) {
+    // Triple clic selecciona todo el contenido del input
+    await this.page.click(selector, { clickCount: 3 })
+    await this.page.type(selector, valor)
+    this.logger.debug(`Input ${selector} → "${valor}"`)
   }
 
   /**
@@ -296,10 +267,32 @@ export class BvcIndicesScraper extends BaseScraper {
         '  → Revisa debug-bvc-2-tabla.png para ver el estado visual.\n' +
         '  → Usa HEADLESS=false y F12 para inspeccionar el DOM.'
       )
-      // Capturar un extracto del HTML para ayudar a diagnosticar el problema
       await this._logHtmlDiagnostico()
       return []
     }
+
+    // ── Diagnóstico: ver qué hay realmente en la tabla ───────────────────────
+    // Muestra las primeras filas con su texto para ayudar a ajustar selectores
+    // si la estructura difiere de lo esperado.
+    const diagnostico = await this.evaluate((sel) => {
+      const tablas = Array.from(document.querySelectorAll(sel))
+      return tablas.map((tbl, i) => {
+        const filas = Array.from(tbl.querySelectorAll('tr'))
+        return {
+          tablaIndex:    i,
+          totalFilas:    filas.length,
+          tieneTbody:    tbl.querySelector('tbody') !== null,
+          textoCeldas:   filas.slice(0, 5).map((tr) =>
+            Array.from(tr.querySelectorAll('td, th')).map((c) => c.textContent.trim())
+          ),
+        }
+      })
+    }, selectorTabla)
+
+    this.logger.debug(
+      `Diagnóstico de tablas (selector="${selectorTabla}"):\n` +
+      JSON.stringify(diagnostico, null, 2)
+    )
 
     // Ejecutar la extracción dentro del contexto del navegador (evaluate).
     // Todo lo que está dentro del callback se ejecuta en la página, NO en Node.js.
@@ -311,31 +304,54 @@ export class BvcIndicesScraper extends BaseScraper {
          * Ejemplos:
          *   "1,675.30"  → 1675.30
          *   "-1.92%▼"   → -1.92
-         *   "+21.66▲"   → 21.66  (el + es eliminado y parseFloat lo ignora)
+         *   "+21.66▲"   → 21.66
          */
         const toFloat = (txt) => {
           if (!txt) return NaN
-          // Eliminar todo lo que no sea dígito, punto o signo menos
           const limpio = txt.trim().replace(/[^0-9.\-]/g, '')
           return parseFloat(limpio)
         }
 
-        // Intentar con filas del <tbody> primero, luego todas las <tr> con <td>
-        let filas = Array.from(document.querySelectorAll(`${sel} tbody tr`))
+        /**
+         * Obtiene el valor de una celda td.
+         * Prioriza el atributo title del div interno (valor limpio sin HTML),
+         * descartando "[object Object]" que BVC genera en la columna de variación %.
+         * Fallback: textContent del td.
+         */
+        const getCellValue = (td) => {
+          if (!td) return ''
+          const div = td.querySelector('div[title]')
+          if (div) {
+            const title = div.getAttribute('title')
+            if (title && title !== '[object Object]') return title.trim()
+          }
+          return (td.innerText ?? td.textContent ?? '').trim()
+        }
+
+        // Elegir la tabla con más filas entre todas las que coincidan con el selector
+        const tablas = Array.from(document.querySelectorAll(sel))
+        const tablaConDatos = tablas.reduce(
+          (mejor, t) =>
+            t.querySelectorAll('tr').length > mejor.querySelectorAll('tr').length ? t : mejor,
+          tablas[0] ?? document.createElement('table')
+        )
+
+        // Intentar con tbody tr primero, luego tr que tengan td directamente
+        let filas = Array.from(tablaConDatos.querySelectorAll('tbody tr'))
         if (filas.length === 0) {
-          filas = Array.from(document.querySelectorAll(`${sel} tr`))
-            .filter((tr) => tr.querySelectorAll('td').length >= 4)
+          filas = Array.from(tablaConDatos.querySelectorAll('tr'))
+            .filter((tr) => tr.querySelectorAll('td').length >= 2)
         }
 
         return filas.map((tr) => {
           const tds = Array.from(tr.querySelectorAll('td'))
           return {
             fecha:               fechaParam,
-            indice:              tds[0]?.textContent.trim() ?? '',
-            valorHoy:            toFloat(tds[1]?.textContent),
-            valorAyer:           toFloat(tds[2]?.textContent),
-            variacionAbsoluta:   toFloat(tds[3]?.textContent),
-            variacionPorcentual: toFloat(tds[4]?.textContent),
+            indice:              getCellValue(tds[0]),
+            valorHoy:            toFloat(getCellValue(tds[1])),
+            valorAyer:           toFloat(getCellValue(tds[2])),
+            variacionAbsoluta:   toFloat(getCellValue(tds[3])),
+            variacionPorcentual: toFloat(getCellValue(tds[4])),
           }
         })
       },
