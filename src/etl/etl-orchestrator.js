@@ -12,13 +12,15 @@
  * Modos de ejecución:
  *   - ejecutarFecha(fecha)    — un solo día
  *   - ejecutarRango(desde, hasta) — rango de fechas
- *   - ejecutarBackfill()      — histórico completo desde 2021-01-01
+ *   - ejecutarBackfill()      — histórico completo secuencial desde 2021-01-01
+ *   - ejecutarBackfillParalelo(N, factory) — backfill con N workers concurrentes
  *   - ejecutarDiario()        — día hábil anterior (para cron)
  *
  * Complejidad:
  *   - ejecutarFecha(): O(n) donde n = registros extraídos
  *   - ejecutarRango(): O(D × n) donde D = días bursátiles en el rango
  *   - ejecutarBackfill(): O(D × n) donde D = ~1250 días bursátiles (5 años)
+ *   - ejecutarBackfillParalelo(N): O((D/N) × n) — N workers concurrentes
  */
 import { MERCADO } from '../calendar/index.js'
 import { logger } from '../utils/logger.js'
