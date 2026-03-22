@@ -124,7 +124,7 @@ Deben estar configurados en **Settings → Secrets and variables → Actions** d
 
 | Variable     | Valor ejemplo         | Descripción                               |
 |--------------|-----------------------|-------------------------------------------|
-| `IMAGE_NAME` | `arangovillarraga.com`| Nombre/prefijo de la imagen Docker        |
+| `IMAGE_NAME` | `etl-financiero`| Nombre/prefijo de la imagen Docker        |
 | `VPS_HOST`   | `93.188.161.127`      | IP o dominio de la VPS                    |
 | `VPS_PORT`   | `22`                  | Puerto SSH de la VPS                      |
 | `VPS_USER`   | `afva`                | Usuario SSH en la VPS                     |
@@ -183,7 +183,7 @@ hacer build local:
 ```yaml
 services:
   app:
-    image: arangovillarraga.com:latest   # ← imagen cargada por el pipeline
+    image: etl-financiero:latest   # ← imagen cargada por el pipeline
     # build: .  ← comentar o eliminar
     restart: unless-stopped
     env_file: .env
@@ -212,7 +212,7 @@ docker run -d \
   -e DB_HOST=<ip_postgres> \
   -e HEADLESS=true \
   -e DOCKER=true \
-  arangovillarraga.com:latest
+  etl-financiero:latest
 ```
 
 ---
@@ -226,7 +226,7 @@ docker run -d \
 
 Para usar el tag `quality` en la VPS de staging:
 ```yaml
-image: arangovillarraga.com:quality
+image: etl-financiero:quality
 ```
 
 ---
