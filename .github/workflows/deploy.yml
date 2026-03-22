@@ -3,6 +3,11 @@ name: Build & Load Docker Image to VPS
 on:
   push:
     branches: [ "main", "quality" ]
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
+      - '.gitignore'
+      - '.env.example'
 
 env:
   IMAGE_NAME: ${{ vars.IMAGE_NAME }}
