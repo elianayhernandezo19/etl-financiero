@@ -19,13 +19,12 @@ export const env = {
   // URL objetivo de scraping
   TARGET_URL: process.env.TARGET_URL || 'https://finance.yahoo.com/quote/BVC/',
 
-  // Modo headless: false = abre el navegador (desarrollo), true = silencioso (producción)
-  // En .env coloca HEADLESS=false para ver el navegador mientras desarrollas.
-  // En Docker siempre es true (sin interfaz gráfica).
-  HEADLESS: process.env.DOCKER === 'true' ? true : process.env.HEADLESS !== 'false',
+  // Modo headless: true = silencioso (producción), false = abre el navegador (desarrollo).
+  // Controla con HEADLESS=true|false en tu .env o en el entorno de despliegue.
+  // Por compatibilidad, si no se define, el valor por defecto es true (modo headless).
+  HEADLESS: process.env.HEADLESS !== 'false',
 
-  // DOCKER=true → el sistema corre dentro de un contenedor
-  // Playwright usará --no-sandbox automáticamente (ya configurado en BaseScraper)
+  // DOCKER flag preservada para compatibilidad. No modifica HEADLESS por defecto.
   DOCKER: process.env.DOCKER === 'true',
 
   // Notificaciones Email (Gmail SMTP)

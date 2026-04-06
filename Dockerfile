@@ -89,37 +89,7 @@ COPY --from=npm-install --chown=etl:etl /app/.browsers ./.browsers
 COPY --chown=etl:etl src/      ./src/
 COPY --chown=etl:etl scripts/  ./scripts/
 COPY --chown=etl:etl app.js    ./app.js
-COPY --chown=etl:etl package.json ./package.json
-
-# ── Variables de entorno de producción ───────────────────────────────────
+// Dockerfile removed — this project deploys on Render or other managed
+// platforms. Docker artifacts were deprecated and neutralized. To recreate
+// container images, author a Dockerfile that fits your deployment environment.
 # PLAYWRIGHT_BROWSERS_PATH → donde Playwright busca el binario de Chromium
-ENV PLAYWRIGHT_BROWSERS_PATH=/app/.browsers
-
-# NODE_ENV → activa optimizaciones de Node y deshabilita devtools
-ENV NODE_ENV=production
-
-# HEADLESS → Chromium siempre sin interfaz gráfica en el contenedor
-ENV HEADLESS=true
-
-# DOCKER=true → BaseScraper puede detectar que corre en contenedor
-# y forzar --no-sandbox automáticamente (ya está configurado en BaseScraper)
-ENV DOCKER=true
-
-# ── Seguridad ─────────────────────────────────────────────────────────────
-# Cambiar al usuario no-root ANTES de cualquier comando de runtime.
-# Todos los procesos hijos (Chromium incluido) correrán como uid 1001.
-USER etl
-
-# ── Directorio de logs (escrito por la app en runtime) ───────────────────
-# Se crea como root arriba — el usuario etl solo necesita permisos de escritura
-# en ./logs/ que se monta como volumen desde docker-compose.
-
-# ── Healthcheck ───────────────────────────────────────────────────────────
-# Verifica que Node.js pueda importar la app sin errores al inicio.
-HEALTHCHECK --interval=30s --timeout=10s --start-period=15s --retries=3 \
-  CMD node -e "import('./app.js').catch(()=>process.exit(1))" || exit 1
-
-# ── Punto de entrada ──────────────────────────────────────────────────────
-# --enable-source-maps → stack traces legibles en producción
-# La señal SIGTERM la maneja node-cron limpiamente
-CMD ["node", "--enable-source-maps", "app.js"]

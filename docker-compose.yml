@@ -17,6 +17,9 @@ services:
 
   postgres:
     image: postgres:17
+    # docker-compose removed
+    # Docker-based orchestration is deprecated. Use Render (Postgres) or run
+    # a local PostgreSQL + Redis instance and configure .env accordingly.
     container_name: etl_financiero_db
     restart: unless-stopped
     environment:

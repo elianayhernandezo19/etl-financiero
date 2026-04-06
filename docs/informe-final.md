@@ -37,6 +37,13 @@
 
 ---
 
+> **Nota de migración:** este informe contiene secciones históricas sobre
+> despliegue con Docker y procesos de CI que usaban `docker save`/`docker load`.
+> Esas secciones se mantienen por referencia, pero en este repositorio la
+> estrategia recomendada para despliegue es usar Render (ver `docs/03-ingenieria`)
+> o un registro de contenedores moderno. Busca "Docker" en el documento para
+> localizar los bloques históricos.
+
 ## 1. Introducción
 
 ### 1.1 Planteamiento del problema

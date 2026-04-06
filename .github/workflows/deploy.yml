@@ -1,3 +1,10 @@
+## DEPRECATED: workflow histórico para construir imágenes Docker y cargarlas
+## en una VPS usando docker save / scp / docker load.
+##
+## Este repositorio ahora recomienda desplegar con Render (render.yaml) o
+## usar un registry moderno (GHCR/ Docker Hub) y pull en el host.
+## Mantengo el workflow por compatibilidad histórica; revisa los docs/ para
+## alternativas.
 name: Build & Load Docker Image to VPS
 
 on:

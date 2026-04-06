@@ -1,8 +1,10 @@
+# NOTE: Docker artifacts are deprecated in this repo. This `.dockerignore`
+# file is preserved for reference only; if you plan to reintroduce Docker,
+# adapt these rules to the new Dockerfile/workflow.
 # ══════════════════════════════════════════════════════════════════════════════
 #  .dockerignore — ETL Financiero
 #  Excluye archivos innecesarios del contexto de build de Docker.
 #  Un contexto pequeño = builds más rápidos y menor superficie de ataque.
-# ══════════════════════════════════════════════════════════════════════════════
 
 # ─── Dependencias de Node.js ──────────────────────────────────────────────────
 # Se reinstalan dentro del contenedor vía npm ci
